@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quản lý phòng – SaoViet Hotel</title>
+  <link rel="stylesheet" href="css/main.css">
+</head>
+<body>
+<div id="toast-container"></div>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-content">
+    <header class="topbar">
+      <div class="topbar-title">Quản lý phòng</div>
+      <div style="display:flex;align-items:center;gap:12px">
+        <!-- Badge chi nhánh cho non-Admin -->
+        <span id="room-branch-label" class="badge badge-blue" style="display:none"></span>
+        <div id="admin-actions"></div>
+      </div>
+    </header>
+    <main class="page-content">
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('rooms')">🛏️ Danh sách phòng</button>
+        <button class="tab-btn" onclick="switchTab('types')">📋 Loại phòng</button>
+      </div>
+
+      <!-- TAB: ROOMS -->
+      <div class="tab-panel active" id="tab-rooms">
+        <div class="card">
+          <div class="card-body" style="padding-bottom:0">
+            <div class="filter-bar" style="flex-wrap:wrap;gap:8px">
+              <!-- Chỉ Admin thấy filter chi nhánh -->
+              <select class="form-control" id="filter-room-branch" style="width:150px;display:none">
+                <option value="">Tất cả chi nhánh</option>
+              </select>
+              <select class="form-control" id="filter-room-status" style="width:165px">
+                <option value="">Tất cả trạng thái</option>
+                <option value="0">🟢 Trống</option>
+                <option value="1">🔴 Có khách</option>
+                <option value="2">🟡 Đang dọn</option>
+                <option value="3">⚫ Bảo trì</option>
+                <option value="4">🟣 Vừa trả phòng</option>
+              </select>
+              <select class="form-control" id="filter-room-type" style="width:150px">
+                <option value="">Tất cả loại</option>
+              </select>
+              <select class="form-control" id="filter-bed-type" style="width:150px">
+                <option value="">Tất cả loại giường</option>
+                <option value="single">Giường đơn</option>
+                <option value="double">Giường đôi</option>
+                <option value="twin">2 giường đơn</option>
+                <option value="double-double">2 giường đôi</option>
+              </select>
+              <select class="form-control" id="filter-room-floor" style="width:110px">
+                <option value="">Tất cả tầng</option>
+                <option value="1">Tầng 1</option><option value="2">Tầng 2</option>
+                <option value="3">Tầng 3</option><option value="4">Tầng 4</option><option value="5">Tầng 5</option>
+              </select>
+              <div style="display:flex;align-items:center;gap:6px">
+                <input type="number" class="form-control" id="filter-price-min" placeholder="Giá từ" style="width:100px">
+                <span class="td-muted">–</span>
+                <input type="number" class="form-control" id="filter-price-max" placeholder="Giá đến" style="width:100px">
+              </div>
+              <div style="margin-left:auto;display:flex;gap:6px">
+                <button class="btn btn-ghost btn-sm" onclick="applyFilters()">🔍 Lọc</button>
+                <button class="btn btn-ghost btn-sm" onclick="resetFilters()">↺ Xóa lọc</button>
+                <button class="btn btn-ghost btn-sm" id="view-grid"  onclick="setView('grid')">⊞ Grid</button>
+                <button class="btn btn-ghost btn-sm" id="view-table" onclick="setView('table')">☰ Bảng</button>
+              </div>
+            </div>
+          </div>
+          <div class="card-body" id="rooms-grid-view">
+            <div class="room-grid" id="rooms-grid"></div>
+          </div>
+          <div class="table-wrap" id="rooms-table-view" style="display:none">
+            <table>
+              <thead>
+                <tr>
+                  <th>Số phòng</th>
+                  <th id="col-branch-rooms" style="display:none">Chi nhánh</th>
+                  <th>Loại phòng</th><th>Loại giường</th>
+                  <th>Tầng</th><th>Giá/đêm</th><th>Giá giờ đầu</th><th>Tối đa</th>
+                  <th>Trạng thái</th><th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="rooms-tbody"></tbody>
+            </table>
+          </div>
+          <div class="pagination-wrap">
+            <span id="rooms-info" class="text-muted"></span>
+            <div class="pagination" id="rooms-pages"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB: TYPES -->
+      <div class="tab-panel" id="tab-types">
+        <div class="card">
+          <div class="card-header">
+            <h3>Danh sách loại phòng</h3>
+            <button class="btn btn-primary btn-sm" id="btn-add-type" onclick="openAddType()">+ Thêm loại phòng</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Mã</th><th>Tên loại</th><th>Giá/đêm</th><th>Giờ đầu</th><th>Giờ thêm</th>
+                  <th>Loại giường</th><th>Số giường</th><th>Sức chứa</th>
+                  <th id="col-branch-types" style="display:none">Chi nhánh</th>
+                  <th>TT</th>
+                </tr>
+              </thead>
+              <tbody id="types-tbody">
+                <tr><td colspan="10"><div class="empty-state"><div class="spinner"></div></div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- Modal: Đổi trạng thái phòng -->
+<div class="modal-overlay hidden" id="modal-status">
+  <div class="modal" style="max-width:380px">
+    <div class="modal-header">
+      <h3>Đổi trạng thái phòng <span id="status-room-no"></span></h3>
+      <button class="modal-close" onclick="closeModal('modal-status')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="status-room-id">
+      <input type="hidden" id="status-room-version">
+
+      <!-- Nút Dọn xong nhanh: hiện khi phòng status 4 hoặc 2 -->
+      <div id="quick-clean-wrap" style="display:none;margin-bottom:14px">
+        <button class="btn w-100" style="background:rgba(46,160,67,0.15);color:var(--success,#3fb950);border:1px solid rgba(46,160,67,0.4);font-weight:700;padding:12px" onclick="quickMarkClean()">
+          ✅ Dọn xong – Chuyển sang Trống
+        </button>
+      </div>
+
+      <div style="background:var(--bg-primary);border:1px solid var(--border-color);border-radius:var(--radius-sm);padding:12px;margin-bottom:14px;font-size:12px;color:var(--text-secondary)">
+        ⚠️ Trạng thái <b>Có khách</b> và <b>Vừa trả phòng</b> tự động thay đổi khi check-in/check-out. Buồng phòng nhấn <b>Dọn xong</b> sau khi hoàn tất.
+      </div>
+      <div class="form-group"><label class="form-label">Đổi trạng thái thủ công</label>
+        <select class="form-control" id="new-status">
+          <option value="0">🟢 Trống</option>
+          <option value="2">🟡 Đang dọn</option>
+          <option value="3">⚫ Bảo trì</option>
+          <option value="4">🟣 Vừa trả phòng</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-status')">Hủy</button>
+      <button class="btn btn-primary" onclick="submitStatus()">Cập nhật</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Thêm phòng -->
+<div class="modal-overlay hidden" id="modal-add-room">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>🛏️ Thêm phòng mới</h3>
+      <button class="modal-close" onclick="closeModal('modal-add-room')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Chi nhánh *</label>
+        <select class="form-control" id="add-room-branch" style="display:none"></select>
+        <input type="text" class="form-control" id="add-room-branch-display" readonly
+          style="background:var(--bg-input-disabled,var(--bg-secondary));cursor:default">
+        <input type="hidden" id="add-room-branch-hidden">
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Số phòng *</label><input type="text" class="form-control" id="add-room-number" placeholder="101"></div>
+        <div class="form-group"><label class="form-label">Tầng *</label><input type="number" class="form-control" id="add-room-floor" value="1" min="1"></div>
+      </div>
+      <div class="form-group"><label class="form-label">Loại phòng *</label>
+        <select class="form-control" id="add-room-type"></select>
+      </div>
+      <div class="form-group"><label class="form-label">Mô tả</label>
+        <textarea class="form-control" id="add-room-desc" rows="2" placeholder="Mô tả phòng..."></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-add-room')">Hủy</button>
+      <button class="btn btn-primary" id="btn-submit-room" onclick="submitAddRoom()">Thêm phòng</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Thêm loại phòng -->
+<div class="modal-overlay hidden" id="modal-add-type">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <h3>📋 Thêm loại phòng</h3>
+      <button class="modal-close" onclick="closeModal('modal-add-type')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Chi nhánh *</label>
+        <select class="form-control" id="type-branch" style="display:none"></select>
+        <input type="text" class="form-control" id="type-branch-display" readonly
+          style="background:var(--bg-input-disabled,var(--bg-secondary));cursor:default">
+        <input type="hidden" id="type-branch-hidden">
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Mã loại *</label><input type="text" class="form-control" id="type-code" placeholder="STANDARD"></div>
+        <div class="form-group"><label class="form-label">Tên loại *</label><input type="text" class="form-control" id="type-name" placeholder="Phòng Tiêu Chuẩn"></div>
+      </div>
+      <div style="font-size:12px;font-weight:700;color:var(--accent-gold);margin:14px 0 8px;text-transform:uppercase">Giá thuê</div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Giá cơ bản/đêm (VNĐ) *</label><input type="number" class="form-control" id="type-price" placeholder="500000"></div>
+        <div class="form-group"><label class="form-label">Sức chứa tối đa (người)</label><input type="number" class="form-control" id="type-capacity" value="2" min="1"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Giá giờ đầu (VNĐ) <span class="td-muted" style="font-weight:400">– để trống nếu không thuê giờ</span></label>
+          <input type="number" class="form-control" id="type-hourly-first" placeholder="100000">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Giá mỗi giờ tiếp theo (VNĐ)</label>
+          <input type="number" class="form-control" id="type-hourly-extra" placeholder="30000">
+        </div>
+      </div>
+      <div style="font-size:12px;font-weight:700;color:var(--accent-gold);margin:14px 0 8px;text-transform:uppercase">Loại giường</div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Loại giường</label>
+          <select class="form-control" id="type-bed-type">
+            <option value="single">Giường đơn</option>
+            <option value="double" selected>Giường đôi</option>
+            <option value="twin">2 giường đơn (Twin)</option>
+            <option value="double-double">2 giường đôi (Double-Double)</option>
+          </select>
+        </div>
+        <div class="form-group"><label class="form-label">Số giường</label>
+          <input type="number" class="form-control" id="type-bed-count" value="1" min="1" max="4">
+        </div>
+      </div>
+      <div class="form-group"><label class="form-label">Mô tả</label>
+        <textarea class="form-control" id="type-desc" rows="2"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-add-type')">Hủy</button>
+      <button class="btn btn-primary" id="btn-submit-type" onclick="submitAddType()">Thêm loại phòng</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/api.js"></script>
+<script>
+if (!authGuard()) throw new Error();
+renderSidebar('rooms');
+
+const user         = getUser();
+const isAdmin      = user.role === 0;
+const userBranchId = isAdmin ? null : (user.branch_id || null);
+
+let currentView = 'grid';
+let roomTypes   = [];
+let branches    = [];
+let currentPage = 1;
+const PAGE_LIMIT = 20;
+
+// ── Nút thêm phòng / loại phòng (Admin + Manager) ─────────────────────────
+if ([0, 1].includes(user.role)) {
+  document.getElementById('admin-actions').innerHTML = `
+    <button class="btn btn-ghost btn-sm" onclick="openAddRoom()">+ Thêm phòng</button>
+    <button class="btn btn-primary" onclick="openAddType()">+ Loại phòng</button>`;
+}
+
+// ── Áp dụng UI theo role ───────────────────────────────────────────────────
+function applyRoleUI() {
+  if (isAdmin) {
+    document.getElementById('filter-room-branch').style.display = '';
+    document.getElementById('col-branch-rooms').style.display   = '';
+    document.getElementById('col-branch-types').style.display   = '';
+    document.getElementById('add-room-branch').style.display         = '';
+    document.getElementById('add-room-branch-display').style.display = 'none';
+    document.getElementById('type-branch').style.display         = '';
+    document.getElementById('type-branch-display').style.display = 'none';
+  } else {
+    // Non-Admin: ẩn filter chi nhánh + ẩn cột chi nhánh
+    document.getElementById('filter-room-branch').style.display = 'none';
+    document.getElementById('col-branch-rooms').style.display   = 'none';
+    document.getElementById('col-branch-types').style.display   = 'none';
+    document.getElementById('add-room-branch').style.display         = 'none';
+    document.getElementById('add-room-branch-display').style.display = '';
+    document.getElementById('type-branch').style.display         = 'none';
+    document.getElementById('type-branch-display').style.display = '';
+  }
+}
+
+function getBedLabel(bedType) {
+  const map = { 'single': 'Giường đơn', 'double': 'Giường đôi', 'twin': '2 giường đơn', 'double-double': '2 giường đôi' };
+  return map[bedType] || bedType || '–';
+}
+
+function getBranchName(id) { return branches.find(b => b.id === id)?.name || `Chi nhánh ${id}`; }
+
+// ── Load chi nhánh ─────────────────────────────────────────────────────────
+async function loadBranches() {
+  try {
+    const res = await API.getBranches();
+    branches = res.data || [];
+    const opts = branches.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
+
+    document.getElementById('filter-room-branch').innerHTML = '<option value="">Tất cả chi nhánh</option>' + opts;
+    document.getElementById('add-room-branch').innerHTML    = opts;
+    document.getElementById('type-branch').innerHTML        = opts;
+
+    if (!isAdmin && userBranchId) {
+      const myBranch = branches.find(b => b.id == userBranchId);
+      const name     = myBranch?.name || `Chi nhánh ${userBranchId}`;
+
+      // Hiện badge tên chi nhánh ở topbar
+      const lbl = document.getElementById('room-branch-label');
+      lbl.textContent = name;
+      lbl.style.display = '';
+
+      // Form: set sẵn chi nhánh, không cho thay đổi
+      document.getElementById('add-room-branch-display').value = name;
+      document.getElementById('add-room-branch-hidden').value  = userBranchId;
+      document.getElementById('type-branch-display').value     = name;
+      document.getElementById('type-branch-hidden').value      = userBranchId;
+    }
+  } catch (e) {
+    ['add-room-branch', 'type-branch'].forEach(id => {
+      document.getElementById(id).innerHTML = '<option value="1">Chi nhánh 1</option>';
+    });
+  }
+}
+
+// ── Helper branchId ────────────────────────────────────────────────────────
+function getActiveBranchId() {
+  if (isAdmin) return document.getElementById('filter-room-branch').value || '';
+  return userBranchId ? String(userBranchId) : '';
+}
+
+function getFormBranchId(selectId, hiddenId) {
+  if (isAdmin) return parseInt(document.getElementById(selectId).value);
+  return parseInt(document.getElementById(hiddenId).value) || userBranchId;
+}
+
+// ── Switch tab ─────────────────────────────────────────────────────────────
+function switchTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach((b, i) =>
+    b.classList.toggle('active', tab === 'rooms' ? i === 0 : i === 1));
+  document.getElementById('tab-rooms').classList.toggle('active', tab === 'rooms');
+  document.getElementById('tab-types').classList.toggle('active', tab === 'types');
+  if (tab === 'types') loadTypes();
+}
+
+function setView(v) {
+  currentView = v;
+  document.getElementById('rooms-grid-view').style.display  = v === 'grid'  ? 'block' : 'none';
+  document.getElementById('rooms-table-view').style.display = v === 'table' ? 'block' : 'none';
+  document.getElementById('view-grid').classList.toggle('active', v === 'grid');
+  document.getElementById('view-table').classList.toggle('active', v === 'table');
+}
+
+function applyFilters() { loadRooms(1); }
+function resetFilters() {
+  ['filter-room-status', 'filter-room-type', 'filter-bed-type', 'filter-room-floor'].forEach(id =>
+    document.getElementById(id).value = '');
+  if (isAdmin) document.getElementById('filter-room-branch').value = '';
+  document.getElementById('filter-price-min').value = '';
+  document.getElementById('filter-price-max').value = '';
+  loadRooms(1);
+}
+
+// ── Load phòng ─────────────────────────────────────────────────────────────
+async function loadRooms(page = 1) {
+  currentPage = page;
+  const params = {
+    page, limit: PAGE_LIMIT,
+    branchId: getActiveBranchId(),  // Non-Admin: luôn là chi nhánh mình
+    status:   document.getElementById('filter-room-status').value || '',
+    floor:    document.getElementById('filter-room-floor').value  || '',
+    typeId:   document.getElementById('filter-room-type').value   || '',
+    bedType:  document.getElementById('filter-bed-type').value    || '',
+    priceMin: document.getElementById('filter-price-min').value   || '',
+    priceMax: document.getElementById('filter-price-max').value   || '',
+  };
+  Object.keys(params).forEach(k => { if (!params[k] && params[k] !== 0) delete params[k]; });
+
+  try {
+    const res        = await API.getRooms(params);
+    const rooms      = res.data || [];
+    const pagination = res.pagination || { page: 1, limit: PAGE_LIMIT, total: rooms.length, totalPages: 1 };
+
+    document.getElementById('rooms-info').textContent =
+      `Hiển thị ${Math.min((page-1)*PAGE_LIMIT+1, pagination.total)}–${Math.min(page*PAGE_LIMIT, pagination.total)} / ${pagination.total} phòng`;
+
+    // Grid view
+    const grid = document.getElementById('rooms-grid');
+    if (!rooms.length) {
+      grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">🛏️</div><div class="empty-text">Không có phòng nào</div></div>`;
+    } else {
+      grid.innerHTML = rooms.map(r => `
+        <div class="room-card" style="${r.status === 4 ? 'border-color:rgba(163,113,247,0.6);box-shadow:0 0 0 1px rgba(163,113,247,0.25)' : ''}">
+          <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:4px">
+            <div class="room-number">${r.room_number}</div>
+            ${roomStatusBadge(r.status)}
+          </div>
+          <div class="room-type">${r.room_type_name || '–'} · Tầng ${r.floor}</div>
+          ${r.bed_type ? `<div style="font-size:11px;color:var(--text-muted);margin-top:2px">🛏 ${getBedLabel(r.bed_type)} · ${r.bed_count || 1} giường · Tối đa ${r.max_occupancy || 2} người</div>` : ''}
+          <div class="room-price">${formatVND(r.base_price)}/đêm</div>
+          ${r.hourly_rate_first > 0 ? `<div style="font-size:11px;color:var(--text-secondary)">⏱ ${formatVND(r.hourly_rate_first)}/giờ đầu · ${formatVND(r.hourly_rate_extra)}/giờ thêm</div>` : ''}
+          ${isAdmin ? `<div style="font-size:11px;color:var(--text-muted);margin-top:4px">📍 ${getBranchName(r.branch_id)}</div>` : ''}
+          ${r.status === 4 && [0,1,2,3].includes(user.role) ? `
+          <button class="btn btn-sm w-100" style="margin-top:10px;background:rgba(46,160,67,0.15);color:var(--success,#3fb950);border:1px solid rgba(46,160,67,0.4);font-weight:600" onclick="quickClean(${r.id},${r.version})">
+            ✅ Dọn xong
+          </button>` : ''}
+          ${[0,1,2,3].includes(user.role) ? `<button class="btn btn-ghost btn-sm w-100" style="margin-top:${r.status === 4 ? '4' : '10'}px" onclick="openStatusModal(${r.id},'${r.room_number}',${r.status},${r.version})">Đổi trạng thái</button>` : ''}
+        </div>`).join('');
+    }
+
+    // Table view
+    document.getElementById('rooms-tbody').innerHTML = rooms.map(r => `
+      <tr>
+        <td class="fw-600 mono">${r.room_number}</td>
+        ${isAdmin ? `<td class="td-muted">${getBranchName(r.branch_id)}</td>` : ''}
+        <td>${r.room_type_name || '–'}</td>
+        <td>${getBedLabel(r.bed_type)} ${r.bed_count > 1 ? `×${r.bed_count}` : ''}</td>
+        <td>Tầng ${r.floor}</td>
+        <td class="mono">${formatVND(r.base_price)}</td>
+        <td class="mono">${r.hourly_rate_first > 0 ? formatVND(r.hourly_rate_first) : '–'}</td>
+        <td>${r.max_occupancy || 2} người</td>
+        <td>${roomStatusBadge(r.status)}</td>
+        <td>
+          <div style="display:flex;gap:4px;flex-wrap:wrap">
+            ${r.status === 4 && [0,1,2,3].includes(user.role) ? `<button class="btn btn-sm" style="background:rgba(46,160,67,0.15);color:var(--success,#3fb950);border:1px solid rgba(46,160,67,0.4)" onclick="quickClean(${r.id},${r.version})">✅ Dọn xong</button>` : ''}
+            ${[0,1,2,3].includes(user.role) ? `<button class="btn btn-ghost btn-sm" onclick="openStatusModal(${r.id},'${r.room_number}',${r.status},${r.version})">Đổi TT</button>` : ''}
+          </div>
+        </td>
+      </tr>`).join('');
+
+    renderPagination('rooms-pages', 'rooms-info', pagination, loadRooms);
+  } catch(e) { showToast(e.message, 'error'); }
+}
+
+// ── Load loại phòng ────────────────────────────────────────────────────────
+async function loadTypes() {
+  try {
+    const res   = await API.getRoomTypes();
+    const types = res.data || [];
+    roomTypes   = types;
+
+    // Non-Admin: chỉ thấy loại phòng của chi nhánh mình
+    const filtered = isAdmin ? types : types.filter(t => t.branch_id == userBranchId);
+
+    document.getElementById('filter-room-type').innerHTML =
+      '<option value="">Tất cả loại</option>' +
+      filtered.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
+
+    const addSel = document.getElementById('add-room-type');
+    if (addSel) addSel.innerHTML = filtered.map(t =>
+      `<option value="${t.id}">${t.name} – ${formatVND(t.base_price)}</option>`).join('');
+
+    const colspan = isAdmin ? 10 : 9;
+    document.getElementById('types-tbody').innerHTML = filtered.length
+      ? filtered.map(t => `<tr>
+          <td class="mono">${t.code}</td>
+          <td class="fw-600">${t.name}</td>
+          <td class="mono">${formatVND(t.base_price)}</td>
+          <td class="mono">${t.hourly_rate_first > 0 ? formatVND(t.hourly_rate_first) : '–'}</td>
+          <td class="mono">${t.hourly_rate_extra > 0 ? formatVND(t.hourly_rate_extra) : '–'}</td>
+          <td>${getBedLabel(t.bed_type)}</td>
+          <td>${t.bed_count || 1} giường</td>
+          <td>${t.max_occupancy} người</td>
+          ${isAdmin ? `<td>${t.branch_name || '–'}</td>` : ''}
+          <td><span class="badge ${t.is_active ? 'badge-green' : 'badge-gray'}">${t.is_active ? 'Đang dùng' : 'Ngừng'}</span></td>
+        </tr>`).join('')
+      : `<tr><td colspan="${colspan}"><div class="empty-state"><div class="empty-icon">📋</div><div class="empty-text">Chưa có loại phòng</div></div></td></tr>`;
+  } catch(e) { showToast(e.message, 'error'); }
+}
+
+// ── Đổi trạng thái phòng ──────────────────────────────────────────────────
+function openStatusModal(id, number, status, version) {
+  document.getElementById('status-room-id').value       = id;
+  document.getElementById('status-room-version').value  = version;
+  document.getElementById('status-room-no').textContent = `#${number}`;
+
+  // Nút Dọn xong nhanh: hiện khi phòng Vừa trả phòng (4) hoặc Đang dọn (2)
+  document.getElementById('quick-clean-wrap').style.display =
+    (status === 4 || status === 2) ? 'block' : 'none';
+
+  const sel = document.getElementById('new-status');
+  sel.value = [0, 2, 3, 4].includes(status) ? status : 0;
+
+  document.getElementById('modal-status').classList.remove('hidden');
+}
+
+// Nút Dọn xong trực tiếp từ card/row — không mở modal
+async function quickClean(id, version) {
+  try {
+    await API.updateRoomStatus(id, { newStatus: 0, currentVersion: version });
+    showToast('✅ Dọn phòng xong! Phòng đã chuyển sang Trống.', 'success');
+    loadRooms(currentPage);
+  } catch(e) { showToast(e.message, 'error'); }
+}
+
+// Nút Dọn xong trong modal
+async function quickMarkClean() {
+  const id      = document.getElementById('status-room-id').value;
+  const version = parseInt(document.getElementById('status-room-version').value);
+  try {
+    await API.updateRoomStatus(id, { newStatus: 0, currentVersion: version });
+    closeModal('modal-status');
+    showToast('✅ Dọn phòng xong! Phòng đã chuyển sang Trống.', 'success');
+    loadRooms(currentPage);
+  } catch(e) { showToast(e.message, 'error'); }
+}
+
+async function submitStatus() {
+  const id        = document.getElementById('status-room-id').value;
+  const version   = parseInt(document.getElementById('status-room-version').value);
+  const newStatus = parseInt(document.getElementById('new-status').value);
+  try {
+    await API.updateRoomStatus(id, { newStatus, currentVersion: version });
+    closeModal('modal-status');
+    showToast('Cập nhật trạng thái thành công', 'success');
+    loadRooms(currentPage);
+  } catch(e) { showToast(e.message, 'error'); }
+}
+
+// ── Thêm phòng ────────────────────────────────────────────────────────────
+function openAddRoom() {
+  document.getElementById('add-room-type').innerHTML =
+    (isAdmin ? roomTypes : roomTypes.filter(t => t.branch_id == userBranchId))
+      .map(t => `<option value="${t.id}">${t.name} – ${formatVND(t.base_price)}</option>`).join('');
+  document.getElementById('add-room-number').value = '';
+  document.getElementById('add-room-floor').value  = '1';
+  document.getElementById('add-room-desc').value   = '';
+  document.getElementById('modal-add-room').classList.remove('hidden');
+}
+async function submitAddRoom() {
+  const number   = document.getElementById('add-room-number').value.trim();
+  const floor    = parseInt(document.getElementById('add-room-floor').value);
+  const typeId   = parseInt(document.getElementById('add-room-type').value);
+  const branchId = getFormBranchId('add-room-branch', 'add-room-branch-hidden');
+  const desc     = document.getElementById('add-room-desc').value.trim();
+  if (!number || !typeId || !branchId) { showToast('Vui lòng nhập đầy đủ thông tin bắt buộc', 'warning'); return; }
+  const btn = document.getElementById('btn-submit-room');
+  btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>';
+  try {
+    await API.createRoom({ room_number: number, floor, type_id: typeId, branch_id: branchId, description: desc });
+    closeModal('modal-add-room');
+    showToast('Thêm phòng thành công', 'success');
+    loadRooms(1);
+  } catch(e) { showToast(e.message, 'error'); }
+  finally { btn.disabled = false; btn.innerHTML = 'Thêm phòng'; }
+}
+
+// ── Thêm loại phòng ───────────────────────────────────────────────────────
+function openAddType() {
+  ['type-code','type-name','type-price','type-hourly-first','type-hourly-extra','type-desc'].forEach(id =>
+    document.getElementById(id).value = '');
+  document.getElementById('type-capacity').value  = '2';
+  document.getElementById('type-bed-count').value = '1';
+  document.getElementById('type-bed-type').value  = 'double';
+  document.getElementById('modal-add-type').classList.remove('hidden');
+}
+async function submitAddType() {
+  const code        = document.getElementById('type-code').value.trim().toUpperCase();
+  const name        = document.getElementById('type-name').value.trim();
+  const price       = parseFloat(document.getElementById('type-price').value) || 0;
+  const cap         = parseInt(document.getElementById('type-capacity').value) || 2;
+  const hourlyFirst = parseFloat(document.getElementById('type-hourly-first').value) || 0;
+  const hourlyExtra = parseFloat(document.getElementById('type-hourly-extra').value) || 0;
+  const bedType     = document.getElementById('type-bed-type').value;
+  const bedCount    = parseInt(document.getElementById('type-bed-count').value) || 1;
+  const desc        = document.getElementById('type-desc').value.trim();
+  const branchId    = getFormBranchId('type-branch', 'type-branch-hidden');
+  if (!code || !name || !price || !branchId) { showToast('Vui lòng nhập đầy đủ thông tin bắt buộc', 'warning'); return; }
+  const btn = document.getElementById('btn-submit-type');
+  btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>';
+  try {
+    await API.createRoomType({
+      branch_id: branchId, code, name, base_price: price,
+      max_occupancy: cap, description: desc,
+      hourly_rate_first: hourlyFirst, hourly_rate_extra: hourlyExtra,
+      bed_type: bedType, bed_count: bedCount
+    });
+    closeModal('modal-add-type');
+    showToast('Thêm loại phòng thành công', 'success');
+    loadTypes();
+  } catch(e) { showToast(e.message, 'error'); }
+  finally { btn.disabled = false; btn.innerHTML = 'Thêm loại phòng'; }
+}
+
+function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+document.querySelectorAll('.modal-overlay').forEach(m =>
+  m.addEventListener('click', e => { if (e.target === m) m.classList.add('hidden'); }));
+
+// Filter tự động (chỉ Admin có filter chi nhánh)
+['filter-room-status', 'filter-room-type', 'filter-bed-type', 'filter-room-floor'].forEach(id =>
+  document.getElementById(id).addEventListener('change', () => loadRooms(1)));
+if (isAdmin) {
+  document.getElementById('filter-room-branch').addEventListener('change', () => loadRooms(1));
+}
+
+// ── Khởi động ─────────────────────────────────────────────────────────────
+applyRoleUI();
+loadBranches().then(() => { loadTypes(); loadRooms(); });
+</script>
+</body>
+</html>

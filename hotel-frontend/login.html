@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Đăng nhập – SaoViet Hotel</title>
+  <link rel="stylesheet" href="css/main.css">
+  <style>
+    body { display:flex; align-items:center; justify-content:center; min-height:100vh; background:var(--bg-primary); }
+    .login-bg {
+      position:fixed; inset:0; z-index:0;
+      background: radial-gradient(ellipse at 20% 50%, rgba(240,180,41,0.07) 0%, transparent 60%),
+                  radial-gradient(ellipse at 80% 20%, rgba(88,166,255,0.05) 0%, transparent 50%);
+    }
+    .login-wrap { position:relative; z-index:1; width:100%; max-width:420px; padding:20px; animation:fadeSlideUp 0.5s ease; }
+    .login-logo { text-align:center; margin-bottom:32px; }
+    .login-logo-icon {
+      width:64px; height:64px; background:var(--accent-gold); border-radius:16px;
+      display:inline-flex; align-items:center; justify-content:center;
+      font-size:30px; margin-bottom:16px;
+      box-shadow:0 0 32px rgba(240,180,41,0.4);
+    }
+    .login-logo h1 { font-size:26px; font-weight:800; color:var(--text-primary); }
+    .login-logo p  { font-size:12px; color:var(--text-secondary); letter-spacing:2px; text-transform:uppercase; margin-top:4px; }
+    .login-card {
+      background:var(--bg-card); border:1px solid var(--border-color);
+      border-radius:var(--radius-lg); padding:32px;
+      box-shadow:var(--shadow-lg);
+    }
+    .login-card h2 { font-size:20px; font-weight:700; margin-bottom:6px; }
+    .login-card p  { font-size:13px; color:var(--text-secondary); margin-bottom:24px; }
+    .pw-wrap { position:relative; }
+    .pw-toggle {
+      position:absolute; right:10px; top:50%; transform:translateY(-50%);
+      background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:16px;
+      padding:4px; transition:var(--transition);
+    }
+    .pw-toggle:hover { color:var(--text-primary); }
+    .btn-login { width:100%; padding:11px; font-size:15px; margin-top:8px; justify-content:center; }
+    .login-error {
+      background:var(--danger-dim); border:1px solid rgba(248,81,73,0.3);
+      color:var(--danger); border-radius:var(--radius-sm); padding:10px 14px;
+      font-size:13px; margin-bottom:16px; display:none;
+    }
+    .login-footer { text-align:center; margin-top:20px; font-size:12px; color:var(--text-muted); }
+  </style>
+</head>
+<body>
+  <div class="login-bg"></div>
+  <div id="toast-container"></div>
+  <div class="login-wrap">
+    <div class="login-logo">
+      <div class="login-logo-icon">⭐</div>
+      <h1>SaoViet</h1>
+      <p>Hotel Management System</p>
+    </div>
+    <div class="login-card">
+      <h2>Đăng nhập</h2>
+      <p>Nhập thông tin tài khoản để tiếp tục</p>
+      <div id="login-error" class="login-error"></div>
+      <div class="form-group">
+        <label class="form-label">Tên đăng nhập</label>
+        <input type="text" id="username" class="form-control" placeholder="Nhập tên đăng nhập..." autocomplete="username">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Mật khẩu</label>
+        <div class="pw-wrap">
+          <input type="password" id="password" class="form-control" placeholder="Nhập mật khẩu..." autocomplete="current-password">
+          <button type="button" class="pw-toggle" id="pw-toggle">👁️</button>
+        </div>
+      </div>
+      <button class="btn btn-primary btn-login" id="btn-login">Đăng nhập</button>
+    </div>
+    <div class="login-footer">© 2026 Khách sạn Sao Việt. Hệ thống quản lý nội bộ.</div>
+  </div>
+  <script src="js/api.js"></script>
+  <script>
+   
+(async function checkSession() {
+  const token = localStorage.getItem('accessToken');
+  if (!token) return; 
+  try {
+    const res = await fetch('http://localhost:3000/api/auth/me', {
+      headers: { 'Authorization': `Bearer ${token}` }
+    });
+    if (res.ok) {
+      window.location.href = 'dashboard.html';
+    } else {
+      localStorage.clear(); // Nếu token lỏ thì xóa luôn để ở lại trang login
+    }
+  } catch {
+    
+  }
+})();
+
+
+async function doLogin() {
+  
+  try {
+    const res = await API.login({ username, password });
+    
+    
+    if (res && res.accessToken) {
+      localStorage.setItem('accessToken', res.accessToken);
+      localStorage.setItem('refreshToken', res.refreshToken);
+      localStorage.setItem('user', JSON.stringify(res.user));
+      window.location.href = 'dashboard.html';
+    } else {
+      throw new Error("Tài khoản không đủ quyền truy cập.");
+    }
+  } catch (err) {
+    showErr(err.message || 'Sai tên đăng nhập hoặc mật khẩu.');
+    btnLogin.disabled = false;
+    btnLogin.innerHTML = 'Đăng nhập';
+  }
+}
+
+    const btnLogin = document.getElementById('btn-login');
+    const errBox   = document.getElementById('login-error');
+    const pwInput  = document.getElementById('password');
+    const pwToggle = document.getElementById('pw-toggle');
+
+    pwToggle.onclick = () => {
+      const show = pwInput.type === 'password';
+      pwInput.type = show ? 'text' : 'password';
+      pwToggle.textContent = show ? '🙈' : '👁️';
+    };
+
+    document.getElementById('password').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+    document.getElementById('username').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('password').focus(); });
+
+    btnLogin.addEventListener('click', doLogin);
+
+async function doLogin() {
+  const username = document.getElementById('username').value.trim();
+  const password = document.getElementById('password').value;
+  errBox.style.display = 'none';
+  if (!username || !password) { showErr('Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu.'); return; }
+  
+  btnLogin.disabled = true;
+  btnLogin.innerHTML = '<span class="spinner"></span> Đang đăng nhập...';
+
+  try {
+    const res = await API.login({ username, password });
+
+   
+    // Kiểm tra nghiêm ngặt: Phải có accessToken mới cho vào dashboard
+    if (res && res.accessToken) {
+      localStorage.setItem('accessToken', res.accessToken);
+      localStorage.setItem('refreshToken', res.refreshToken);
+      localStorage.setItem('user', JSON.stringify(res.user));
+      window.location.href = 'dashboard.html';
+    } else {
+      throw new Error("Phản hồi từ server không hợp lệ (Thiếu Token).");
+    }
+    // ---------------------------------------
+
+  } catch (err) {
+    // Khi Backend trả về 401, catch này sẽ bắt được nhờ lệnh throw ở api.js
+    showErr(err.message || 'Sai tên đăng nhập hoặc mật khẩu.');
+    btnLogin.disabled = false;
+    btnLogin.innerHTML = 'Đăng nhập';
+  }
+}
+    function showErr(msg) { errBox.textContent = msg; errBox.style.display = 'block'; }
+  </script>
+</body>
+</html>

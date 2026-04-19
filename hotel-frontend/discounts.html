@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Giảm giá – SaoViet Hotel</title>
+  <link rel="stylesheet" href="css/main.css">
+</head>
+<body>
+<div id="toast-container"></div>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-content">
+    <header class="topbar">
+      <div class="topbar-title">🏷️ Quản lý giảm giá</div>
+      <div class="topbar-actions" id="discount-actions"></div>
+    </header>
+    <main class="page-content">
+
+      <!-- Thống kê nhanh -->
+      <div class="stat-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:20px">
+        <div class="stat-card gold">
+          <div class="stat-icon">🐦</div>
+          <div class="stat-label">Early Bird</div>
+          <div class="stat-value" id="count-eb">–</div>
+          <div class="stat-sub">Luật đặt sớm đang active</div>
+        </div>
+        <div class="stat-card blue">
+          <div class="stat-icon">🌙</div>
+          <div class="stat-label">Stay Longer</div>
+          <div class="stat-value" id="count-sl">–</div>
+          <div class="stat-sub">Luật ở dài đang active</div>
+        </div>
+        <div class="stat-card green">
+          <div class="stat-icon">📊</div>
+          <div class="stat-label">Giảm tối đa</div>
+          <div class="stat-value">30%</div>
+          <div class="stat-sub">Giới hạn cộng dồn / booking</div>
+        </div>
+      </div>
+
+      <!-- Bảng luật -->
+      <div class="card">
+        <div class="card-header">
+          <h3>🐦 Early Bird – Đặt sớm giảm giá</h3>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Tên luật</th>
+                <th>Đặt trước tối thiểu</th>
+                <th>% Giảm</th>
+                <th>Chi nhánh</th>
+                <th>Trạng thái</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-eb">
+              <tr><td colspan="6"><div class="empty-state"><div class="spinner"></div></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:20px">
+        <div class="card-header">
+          <h3>🌙 Stay Longer – Ở lâu giảm sâu</h3>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Tên luật</th>
+                <th>Số đêm tối thiểu</th>
+                <th>Đêm miễn phí</th>
+                <th>% Giảm từ đêm min</th>
+                <th>Chi nhánh</th>
+                <th>Trạng thái</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-sl">
+              <tr><td colspan="7"><div class="empty-state"><div class="spinner"></div></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<!-- Modal Thêm / Sửa luật -->
+<div class="modal-overlay hidden" id="modal-rule">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="modal-rule-title">🏷️ Thêm luật giảm giá</h3>
+      <button class="modal-close" onclick="closeModal('modal-rule')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="rule-edit-id">
+
+      <div class="form-group">
+        <label class="form-label">Loại luật *</label>
+        <select class="form-control" id="rule-type" onchange="onRuleTypeChange()">
+          <option value="EARLY_BIRD">🐦 Early Bird – Đặt sớm giảm giá</option>
+          <option value="STAY_LONGER">🌙 Stay Longer – Ở lâu giảm sâu</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Tên luật *</label>
+        <input type="text" class="form-control" id="rule-name" placeholder="VD: Đặt sớm 30 ngày – Giảm 20%">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Chi nhánh áp dụng</label>
+        <select class="form-control" id="rule-branch">
+          <option value="">Toàn hệ thống</option>
+        </select>
+      </div>
+
+      <!-- Early Bird fields -->
+      <div id="fields-eb">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Đặt trước tối thiểu (ngày) *</label>
+            <input type="number" class="form-control" id="rule-days-before" min="1" max="365" placeholder="15">
+          </div>
+          <div class="form-group">
+            <label class="form-label">% Giảm giá *</label>
+            <input type="number" class="form-control" id="rule-discount-pct" min="1" max="50" step="0.5" placeholder="10">
+          </div>
+        </div>
+      </div>
+
+      <!-- Stay Longer fields -->
+      <div id="fields-sl" style="display:none">
+        <div class="form-group">
+          <label class="form-label">Số đêm tối thiểu *</label>
+          <input type="number" class="form-control" id="rule-min-nights" min="2" max="30" placeholder="3">
+        </div>
+        <div style="background:var(--bg-secondary);border-radius:var(--radius-sm);padding:12px;margin-bottom:12px;font-size:13px;color:var(--text-secondary)">
+          Chọn <b>một</b> trong hai hình thức giảm bên dưới:
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Số đêm miễn phí</label>
+            <input type="number" class="form-control" id="rule-free-nights" min="0" max="10" placeholder="1 (ở 3 tính 2)">
+            <div style="font-size:11px;color:var(--text-muted);margin-top:4px">VD: nhập 1 → ở 3 đêm tặng 1 đêm</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">% Giảm từ đêm min trở đi</label>
+            <input type="number" class="form-control" id="rule-night-discount-pct" min="0" max="50" step="0.5" placeholder="30">
+            <div style="font-size:11px;color:var(--text-muted);margin-top:4px">VD: nhập 30 → đêm 3+ giảm 30%</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:14px">
+          <input type="checkbox" id="rule-active" checked style="width:16px;height:16px;cursor:pointer">
+          Kích hoạt ngay
+        </label>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-rule')">Hủy</button>
+      <button class="btn btn-primary" id="btn-submit-rule" onclick="submitRule()">Thêm luật</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/api.js"></script>
+<script>
+  if (!authGuard()) throw new Error();
+  renderSidebar('discounts');
+  const user = getUser();
+
+  // Chỉ Admin mới thêm được
+  if ([0, 1].includes(user.role)) {
+    document.getElementById('discount-actions').innerHTML =
+      '<button class="btn btn-primary" onclick="openAddRule()">+ Thêm luật giảm giá</button>';
+  }
+
+  async function loadRules() {
+    try {
+      const res = await API.getDiscountRules();
+      const rules = res.data || [];
+      const ebRules = rules.filter(r => r.type === 'EARLY_BIRD');
+      const slRules = rules.filter(r => r.type === 'STAY_LONGER');
+
+      document.getElementById('count-eb').textContent = ebRules.filter(r => r.is_active).length;
+      document.getElementById('count-sl').textContent = slRules.filter(r => r.is_active).length;
+
+      renderEBTable(ebRules);
+      renderSLTable(slRules);
+    } catch(e) { showToast(e.message, 'error'); }
+  }
+
+  function renderEBTable(rules) {
+    const tbody = document.getElementById('tbody-eb');
+    if (!rules.length) {
+      tbody.innerHTML = `<tr><td colspan="6"><div class="empty-state"><div class="empty-icon">🐦</div><div class="empty-text">Chưa có luật Early Bird nào</div></div></td></tr>`;
+      return;
+    }
+    tbody.innerHTML = rules.map(r => `<tr>
+      <td class="fw-600">${r.name}</td>
+      <td>≥ <b>${r.days_before}</b> ngày trước</td>
+      <td><span style="color:var(--success);font-weight:700;font-size:15px">-${r.discount_pct}%</span></td>
+      <td class="td-muted">${r.branch_name || 'Toàn hệ thống'}</td>
+      <td>${r.is_active
+        ? '<span class="badge badge-green">Đang bật</span>'
+        : '<span class="badge badge-gray">Tắt</span>'}</td>
+      <td style="display:flex;gap:4px">
+        ${[0,1].includes(user.role) ? `<button class="btn btn-ghost btn-sm" onclick="openEditRule(${r.id})">✏️ Sửa</button>` : ''}
+        ${[0,1].includes(user.role) ? `<button class="btn btn-ghost btn-sm" style="color:var(--danger)" onclick="deleteRule(${r.id},'${r.name}')">🗑️</button>` : ''}
+        ${user.role === 2 ? `<span class="td-muted" style="font-size:12px">Chỉ xem</span>` : ''}
+      </td>
+    </tr>`).join('');
+  }
+
+  function renderSLTable(rules) {
+    const tbody = document.getElementById('tbody-sl');
+    if (!rules.length) {
+      tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state"><div class="empty-icon">🌙</div><div class="empty-text">Chưa có luật Stay Longer nào</div></div></td></tr>`;
+      return;
+    }
+    tbody.innerHTML = rules.map(r => `<tr>
+      <td class="fw-600">${r.name}</td>
+      <td>≥ <b>${r.min_nights}</b> đêm</td>
+      <td>${r.free_nights > 0 ? `<span class="badge badge-gold">${r.free_nights} đêm miễn phí</span>` : '–'}</td>
+      <td>${r.night_discount_pct > 0 ? `<span style="color:var(--success);font-weight:700">-${r.night_discount_pct}%</span>` : '–'}</td>
+      <td class="td-muted">${r.branch_name || 'Toàn hệ thống'}</td>
+      <td>${r.is_active
+        ? '<span class="badge badge-green">Đang bật</span>'
+        : '<span class="badge badge-gray">Tắt</span>'}</td>
+      <td style="display:flex;gap:4px">
+        ${[0,1].includes(user.role) ? `<button class="btn btn-ghost btn-sm" onclick="openEditRule(${r.id})">✏️ Sửa</button>` : ''}
+        ${[0,1].includes(user.role) ? `<button class="btn btn-ghost btn-sm" style="color:var(--danger)" onclick="deleteRule(${r.id},'${r.name}')">🗑️</button>` : ''}
+        ${user.role === 2 ? `<span class="td-muted" style="font-size:12px">Chỉ xem</span>` : ''}
+      </td>
+    </tr>`).join('');
+  }
+
+  async function loadBranchOptions() {
+    try {
+      const res = await API.getBranches();
+      const opts = (res.data || []).map(b => `<option value="${b.id}">${b.name}</option>`).join('');
+      document.getElementById('rule-branch').innerHTML = '<option value="">Toàn hệ thống</option>' + opts;
+    } catch {}
+  }
+
+  function onRuleTypeChange() {
+    const type = document.getElementById('rule-type').value;
+    document.getElementById('fields-eb').style.display = type === 'EARLY_BIRD' ? 'block' : 'none';
+    document.getElementById('fields-sl').style.display = type === 'STAY_LONGER' ? 'block' : 'none';
+  }
+
+  function openAddRule() {
+    document.getElementById('rule-edit-id').value = '';
+    document.getElementById('modal-rule-title').textContent = '🏷️ Thêm luật giảm giá';
+    document.getElementById('btn-submit-rule').textContent = 'Thêm luật';
+    document.getElementById('rule-type').value = 'EARLY_BIRD';
+    document.getElementById('rule-type').disabled = false;
+    document.getElementById('rule-name').value = '';
+    document.getElementById('rule-branch').value = '';
+    document.getElementById('rule-days-before').value = '';
+    document.getElementById('rule-discount-pct').value = '';
+    document.getElementById('rule-min-nights').value = '';
+    document.getElementById('rule-free-nights').value = '';
+    document.getElementById('rule-night-discount-pct').value = '';
+    document.getElementById('rule-active').checked = true;
+    onRuleTypeChange();
+    loadBranchOptions();
+    document.getElementById('modal-rule').classList.remove('hidden');
+  }
+
+  async function openEditRule(id) {
+    try {
+      const res = await API.getDiscountRules();
+      const rule = (res.data || []).find(r => r.id === id);
+      if (!rule) return showToast('Không tìm thấy luật', 'error');
+
+      document.getElementById('rule-edit-id').value = rule.id;
+      document.getElementById('modal-rule-title').textContent = '✏️ Chỉnh sửa luật giảm giá';
+      document.getElementById('btn-submit-rule').textContent = 'Lưu thay đổi';
+      document.getElementById('rule-type').value = rule.type;
+      document.getElementById('rule-type').disabled = true; // không đổi type khi sửa
+      document.getElementById('rule-name').value = rule.name;
+      document.getElementById('rule-days-before').value = rule.days_before || '';
+      document.getElementById('rule-discount-pct').value = rule.discount_pct || '';
+      document.getElementById('rule-min-nights').value = rule.min_nights || '';
+      document.getElementById('rule-free-nights').value = rule.free_nights || '';
+      document.getElementById('rule-night-discount-pct').value = rule.night_discount_pct || '';
+      document.getElementById('rule-active').checked = !!rule.is_active;
+      onRuleTypeChange();
+      await loadBranchOptions();
+      document.getElementById('rule-branch').value = rule.branch_id || '';
+      document.getElementById('modal-rule').classList.remove('hidden');
+    } catch(e) { showToast(e.message, 'error'); }
+  }
+
+  async function submitRule() {
+    const editId = document.getElementById('rule-edit-id').value;
+    const type   = document.getElementById('rule-type').value;
+    const name   = document.getElementById('rule-name').value.trim();
+
+    if (!name) { showToast('Vui lòng nhập tên luật', 'warning'); return; }
+
+    const body = {
+      type,
+      name,
+      branch_id:          document.getElementById('rule-branch').value || null,
+      is_active:          document.getElementById('rule-active').checked,
+      days_before:        parseInt(document.getElementById('rule-days-before').value) || null,
+      discount_pct:       parseFloat(document.getElementById('rule-discount-pct').value) || null,
+      min_nights:         parseInt(document.getElementById('rule-min-nights').value) || null,
+      free_nights:        parseInt(document.getElementById('rule-free-nights').value) || null,
+      night_discount_pct: parseFloat(document.getElementById('rule-night-discount-pct').value) || null,
+    };
+
+    // Validate
+    if (type === 'EARLY_BIRD') {
+      if (!body.days_before || !body.discount_pct) {
+        showToast('Vui lòng nhập số ngày đặt trước và % giảm', 'warning'); return;
+      }
+    } else {
+      if (!body.min_nights) { showToast('Vui lòng nhập số đêm tối thiểu', 'warning'); return; }
+      if (!body.free_nights && !body.night_discount_pct) {
+        showToast('Vui lòng chọn: số đêm miễn phí HOẶC % giảm từ đêm min', 'warning'); return;
+      }
+    }
+
+    const btn = document.getElementById('btn-submit-rule');
+    btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>';
+    try {
+      if (editId) {
+        await API.updateDiscountRule(editId, body);
+        showToast('Cập nhật luật giảm giá thành công!', 'success');
+      } else {
+        await API.createDiscountRule(body);
+        showToast('Thêm luật giảm giá thành công!', 'success');
+      }
+      closeModal('modal-rule');
+      loadRules();
+    } catch(e) { showToast(e.message, 'error'); }
+    finally { btn.disabled = false; btn.innerHTML = editId ? 'Lưu thay đổi' : 'Thêm luật'; }
+  }
+
+  async function deleteRule(id, name) {
+    if (!await showConfirm(`Xóa luật giảm giá "<b>${name}</b>"? Thao tác này không thể hoàn tác.`)) return;
+    try {
+      await API.deleteDiscountRule(id);
+      showToast('Đã xóa luật giảm giá', 'success');
+      loadRules();
+    } catch(e) { showToast(e.message, 'error'); }
+  }
+
+  function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+  document.querySelectorAll('.modal-overlay').forEach(m =>
+    m.addEventListener('click', e => { if (e.target === m) m.classList.add('hidden'); }));
+
+  loadRules();
+</script>
+</body>
+</html>

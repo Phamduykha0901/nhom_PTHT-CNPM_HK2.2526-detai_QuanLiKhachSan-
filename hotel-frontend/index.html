@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>SaoViet Hotel</title>
+  <script>
+    (async function () {
+      const token = localStorage.getItem('accessToken');
+
+      // Không có token → về login ngay
+      if (!token) {
+        window.location.href = 'login.html';
+        return;
+      }
+
+      // Có token → verify với server
+      try {
+        const res = await fetch('http://localhost:3000/api/auth/me', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+
+        if (res.ok) {
+          // Token hợp lệ → vào dashboard
+          window.location.href = 'dashboard.html';
+        } else {
+          // Token hết hạn hoặc không hợp lệ → xóa và về login
+          localStorage.clear();
+          window.location.href = 'login.html';
+        }
+      } catch {
+        // Không kết nối được server → về login
+        localStorage.clear();
+        window.location.href = 'login.html';
+      }
+    })();
+  </script>
+</head>
+<body></body>
+</html>
