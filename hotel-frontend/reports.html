@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Báo cáo – SaoViet Hotel</title>
+  <link rel="stylesheet" href="css/main.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+
+<body>
+  <div id="toast-container"></div>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main-content">
+      <header class="topbar">
+        <div class="topbar-title">Báo cáo</div>
+        <div class="topbar-actions">
+          <button class="btn btn-ghost btn-sm" onclick="window.print()">🖨️ In báo cáo</button>
+        </div>
+      </header>
+      <main class="page-content">
+
+        <!-- Bộ lọc thời gian chính -->
+        <div class="card" style="margin-bottom:20px">
+          <div class="card-body">
+            <div class="filter-bar" style="align-items:flex-end;flex-wrap:wrap;gap:10px">
+              <div class="form-group" style="margin:0;flex:1;min-width:140px">
+                <label class="form-label">Từ ngày</label>
+                <input type="date" class="form-control" id="start-date">
+              </div>
+              <div class="form-group" style="margin:0;flex:1;min-width:140px">
+                <label class="form-label">Đến ngày</label>
+                <input type="date" class="form-control" id="end-date">
+              </div>
+              <button class="btn btn-primary" onclick="loadReports()">📊 Xem báo cáo</button>
+              <button class="btn btn-ghost" onclick="setThisMonth()">Tháng này</button>
+              <button class="btn btn-ghost" onclick="setThisYear()">Năm nay</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Stat cards -->
+        <div class="stat-grid" id="report-stats" style="display:none">
+          <div class="stat-card gold">
+            <div class="stat-icon">💰</div>
+            <div class="stat-label">Tổng doanh thu</div>
+            <div class="stat-value" id="r-total-rev">–</div>
+          </div>
+          <div class="stat-card blue">
+            <div class="stat-icon">🛏️</div>
+            <div class="stat-label">Doanh thu phòng</div>
+            <div class="stat-value" id="r-room-rev">–</div>
+          </div>
+          <div class="stat-card green">
+            <div class="stat-icon">🛎️</div>
+            <div class="stat-label">Doanh thu dịch vụ</div>
+            <div class="stat-value" id="r-svc-rev">–</div>
+          </div>
+          <div class="stat-card purple">
+            <div class="stat-icon">🧾</div>
+            <div class="stat-label">Tổng hóa đơn</div>
+            <div class="stat-value" id="r-total-inv">–</div>
+          </div>
+          <div class="stat-card" style="background:var(--bg-card)">
+            <div class="stat-icon">📅</div>
+            <div class="stat-label">DT trung bình/ngày</div>
+            <div class="stat-value" id="r-avg-rev">–</div>
+          </div>
+          <div class="stat-card" style="background:var(--bg-card)">
+            <div class="stat-icon">📊</div>
+            <div class="stat-label">Tỷ lệ lấp đầy TB</div>
+            <div class="stat-value" id="r-occupancy">–</div>
+          </div>
+        </div>
+
+        <!-- Charts -->
+        <div style="display:grid;grid-template-columns:2fr 1fr;gap:20px;margin-bottom:20px" id="charts-section"
+          class="hidden">
+          <div class="card">
+            <div class="card-header">
+              <h3>📈 Doanh thu theo ngày</h3>
+            </div>
+            <div class="card-body">
+              <div class="chart-wrap"><canvas id="chart-rev"></canvas></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <h3>🏨 Lấp đầy phòng</h3>
+            </div>
+            <div class="card-body">
+              <div class="chart-wrap"><canvas id="chart-occ"></canvas></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bảng 1: Doanh thu TỔNG theo chi nhánh -->
+        <div class="card hidden" id="branch-table-card" style="margin-bottom:20px">
+          <div class="card-header" style="flex-wrap:wrap;gap:10px;align-items:center">
+            <h3>🏢 Doanh thu theo chi nhánh</h3>
+            <div style="display:flex;align-items:center;gap:8px;margin-left:auto">
+              <span style="font-size:12px;color:var(--text-muted)">Xem chi nhánh:</span>
+              <select class="form-control" id="branch-filter-summary" style="width:200px" onchange="loadBranchTable()">
+                <option value="">Tất cả chi nhánh</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Chi nhánh</th>
+                  <th>Số hóa đơn</th>
+                  <th>Doanh thu phòng</th>
+                  <th>Doanh thu DV</th>
+                  <th>Tổng doanh thu</th>
+                </tr>
+              </thead>
+              <tbody id="branch-revenue-tbody">
+                <tr>
+                  <td colspan="5">
+                    <div class="empty-state">
+                      <div class="spinner"></div>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Bảng 2: Doanh thu THEO NGÀY lọc theo chi nhánh -->
+        <div class="card hidden" id="revenue-table-card" style="margin-bottom:20px">
+          <div class="card-header" style="flex-wrap:wrap;gap:10px;align-items:center">
+            <h3>📋 Chi tiết doanh thu theo ngày</h3>
+            <div style="display:flex;align-items:center;gap:8px;margin-left:auto">
+              <span style="font-size:12px;color:var(--text-muted)">Xem chi nhánh:</span>
+              <select class="form-control" id="branch-filter-daily" style="width:200px" onchange="loadDailyTable()">
+                <option value="">Tất cả chi nhánh</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Ngày</th>
+                  <th>Chi nhánh</th>
+                  <th>Số hóa đơn</th>
+                  <th>Doanh thu phòng</th>
+                  <th>Doanh thu DV</th>
+                  <th>Tổng</th>
+                </tr>
+              </thead>
+              <tbody id="revenue-tbody">
+                <tr>
+                  <td colspan="6">
+                    <div class="empty-state">
+                      <div class="spinner"></div>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Bảng 3: Tỷ lệ lấp đầy -->
+        <div class="card hidden" id="occ-table-card">
+          <div class="card-header">
+            <h3>🛏️ Tỷ lệ lấp đầy theo chi nhánh</h3>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Chi nhánh</th>
+                  <th>Tổng phòng</th>
+                  <th>Đang có khách</th>
+                  <th>Tỷ lệ lấp đầy</th>
+                </tr>
+              </thead>
+              <tbody id="occ-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+      </main>
+    </div>
+  </div>
+  <script src="js/api.js"></script>
+  <script>
+    if (!authGuard()) throw new Error();
+    renderSidebar('reports');
+    let revChart, occChart;
+    let currentStart = '', currentEnd = '';
+
+    const now = new Date();
+
+    async function loadBranches() {
+      try {
+        const res = await API.getBranches();
+        const branches = res.data || [];
+        const opts = branches.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
+        document.getElementById('branch-filter-summary').innerHTML = '<option value="">Tất cả chi nhánh</option>' + opts;
+        document.getElementById('branch-filter-daily').innerHTML = '<option value="">Tất cả chi nhánh</option>' + opts;
+      } catch { }
+    }
+
+    function setThisMonth() {
+      const y = now.getFullYear(), m = now.getMonth();
+      document.getElementById('start-date').value = new Date(y, m, 1).toISOString().split('T')[0];
+      document.getElementById('end-date').value = new Date(y, m + 1, 0).toISOString().split('T')[0];
+      loadReports();
+    }
+    function setThisYear() {
+      document.getElementById('start-date').value = `${now.getFullYear()}-01-01`;
+      document.getElementById('end-date').value = `${now.getFullYear()}-12-31`;
+      loadReports();
+    }
+    setThisMonth();
+
+    // ── Load toàn bộ báo cáo (stat cards + charts + lấp đầy) ──
+    async function loadReports() {
+      const start = document.getElementById('start-date').value;
+      const end = document.getElementById('end-date').value;
+      if (!start || !end) { showToast('Vui lòng chọn khoảng thời gian', 'warning'); return; }
+      if (new Date(start) > new Date(end)) { showToast('Ngày bắt đầu phải nhỏ hơn ngày kết thúc', 'warning'); return; }
+      currentStart = start; currentEnd = end;
+
+      try {
+        // Lấy doanh thu tổng (không lọc chi nhánh)
+        const [revRes, svcRes, occRes] = await Promise.all([
+          fetchAPI(`/reports/revenue?startDate=${start}&endDate=${end}`),
+          fetchAPI(`/reports/service-revenue?startDate=${start}&endDate=${end}`),
+          fetchAPI(`/reports/occupancy`)
+        ]);
+
+        const revData = revRes.data || [];
+        const svcData = svcRes.data || [];
+        const occData = occRes.data || [];
+
+        // Stat cards
+        const totalRev = revData.reduce((s, d) => s + (d.revenue || 0), 0);
+        const totalSvc = svcData.reduce((s, d) => s + (d.service_revenue || 0), 0);
+        const totalInv = revData.reduce((s, d) => s + (d.total_invoices || 0), 0);
+        const days = [...new Set(revData.map(d => d.date))].length || 1;
+
+        document.getElementById('r-total-rev').textContent = fmtM(totalRev + totalSvc);
+        document.getElementById('r-room-rev').textContent = fmtM(totalRev);
+        document.getElementById('r-svc-rev').textContent = fmtM(totalSvc);
+        document.getElementById('r-total-inv').textContent = totalInv + ' HĐ';
+        document.getElementById('r-avg-rev').textContent = fmtM((totalRev + totalSvc) / days);
+        document.getElementById('report-stats').style.display = 'grid';
+
+        // Chart doanh thu theo ngày (tổng tất cả chi nhánh)
+        const dateMap = {};
+        revData.forEach(d => {
+          const dateKey = d.date ? d.date.toString().split('T')[0] : null;
+          if (!dateKey) return;
+          if (!dateMap[dateKey]) dateMap[dateKey] = { room: 0, svc: 0 };
+          dateMap[dateKey].room += d.revenue || 0;
+        });
+        svcData.forEach(d => {
+          const dateKey = d.date ? d.date.toString().split('T')[0] : null;
+          if (!dateKey) return;
+          if (!dateMap[dateKey]) dateMap[dateKey] = { room: 0, svc: 0 };
+          dateMap[dateKey].svc += d.service_revenue || 0;
+        });
+        const dateKeys = Object.keys(dateMap).sort();
+
+        if (revChart) revChart.destroy();
+        revChart = new Chart(document.getElementById('chart-rev'), {
+          type: 'bar',
+          data: {
+            labels: dateKeys.map(d => { const dt = new Date(d + 'T00:00:00'); return String(dt.getDate()).padStart(2,'0') + '/' + String(dt.getMonth()+1).padStart(2,'0'); }),
+            datasets: [
+              { label: 'Tiền phòng', data: dateKeys.map(d => dateMap[d].room), backgroundColor: 'rgba(240,180,41,0.7)', borderColor: '#f0b429', borderWidth: 1, borderRadius: 4 },
+              { label: 'Dịch vụ', data: dateKeys.map(d => dateMap[d].svc), backgroundColor: 'rgba(88,166,255,0.5)', borderColor: '#58a6ff', borderWidth: 1, borderRadius: 4 }
+            ]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { position: 'top', labels: { color: '#7d8590' } } },
+            scales: {
+              x: { stacked: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#7d8590' } },
+              y: { stacked: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#7d8590', callback: v => v >= 1e6 ? (v / 1e6).toFixed(0) + 'M' : v } }
+            }
+          }
+        });
+
+        // Lấp đầy
+        const avgOcc = occData.length
+          ? (occData.reduce((s, d) => s + (d.occupancy_rate || 0), 0) / occData.length).toFixed(1) : 0;
+        document.getElementById('r-occupancy').textContent = avgOcc + '%';
+
+        if (occChart) occChart.destroy();
+        const occ = occData.reduce((s, d) => s + (d.occupied || 0), 0);
+        const total = occData.reduce((s, d) => s + (d.total_rooms || 0), 0);
+        occChart = new Chart(document.getElementById('chart-occ'), {
+          type: 'doughnut',
+          data: {
+            labels: ['Có khách', 'Trống'],
+            datasets: [{ data: [occ, total - occ], backgroundColor: ['#f0b429', '#30363d'], borderWidth: 0, hoverOffset: 4 }]
+          },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#7d8590', padding: 16 } } }, cutout: '68%' }
+        });
+
+        // Bảng tỷ lệ lấp đầy — dùng branch_name từ backend
+        document.getElementById('occ-tbody').innerHTML = occData.length
+          ? occData.map(d => `<tr>
+          <td class="fw-600">${d.branch_name || '–'}</td>
+          <td>${d.total_rooms} phòng</td>
+          <td><span class="badge badge-red">${d.occupied} phòng</span></td>
+          <td>
+            <div style="display:flex;align-items:center;gap:8px">
+              <div style="flex:1;height:6px;background:var(--border-color);border-radius:3px">
+                <div style="height:6px;background:var(--accent-gold);border-radius:3px;width:${d.occupancy_rate || 0}%"></div>
+              </div>
+              <span class="mono fw-600">${d.occupancy_rate || 0}%</span>
+            </div>
+          </td>
+        </tr>`).join('')
+          : `<tr><td colspan="4"><div class="empty-state"><div class="empty-text">Không có dữ liệu</div></div></td></tr>`;
+
+        document.getElementById('charts-section').classList.remove('hidden');
+        document.getElementById('occ-table-card').classList.remove('hidden');
+        document.getElementById('branch-table-card').classList.remove('hidden');
+        document.getElementById('revenue-table-card').classList.remove('hidden');
+
+        // Load 2 bảng doanh thu với dropdown mặc định "Tất cả"
+        await loadBranchTable();
+        await loadDailyTable();
+
+      } catch (e) { showToast(e.message, 'error'); }
+    }
+
+    // ── Bảng 1: Gom theo chi nhánh — gọi backend với branchId ──
+    async function loadBranchTable() {
+      const branchId = document.getElementById('branch-filter-summary').value;
+      const tbody = document.getElementById('branch-revenue-tbody');
+      tbody.innerHTML = '<tr><td colspan="5"><div class="empty-state"><div class="spinner"></div></div></td></tr>';
+      try {
+        const params = new URLSearchParams({ startDate: currentStart, endDate: currentEnd });
+        if (branchId) params.append('branchId', branchId);
+
+        const [revRes, svcRes] = await Promise.all([
+          fetchAPI(`/reports/revenue?${params}`),
+          fetchAPI(`/reports/service-revenue?${params}`)
+        ]);
+        const revData = revRes.data || [];
+        const svcData = svcRes.data || [];
+
+        // Gom theo chi nhánh
+        const branchMap = {};
+        revData.forEach(d => {
+          const key = d.branch_id ?? 'all';
+          if (!branchMap[key]) branchMap[key] = { name: d.branch_name || '–', invoices: 0, room: 0, svc: 0 };
+          branchMap[key].invoices += d.total_invoices || 0;
+          branchMap[key].room += d.revenue || 0;
+        });
+
+        // Gộp dịch vụ đúng theo branch_id
+        svcData.forEach(d => {
+          const key = d.branch_id ?? 'all';
+          if (!branchMap[key]) branchMap[key] = { name: d.branch_name || '–', invoices: 0, room: 0, svc: 0 };
+          branchMap[key].svc += d.service_revenue || 0;
+        });
+
+        const rows = Object.values(branchMap);
+        tbody.innerHTML = rows.length
+          ? rows.map(r => `<tr>
+          <td class="fw-600">${r.name}</td>
+          <td><span class="badge badge-blue">${r.invoices} HĐ</span></td>
+          <td class="mono">${formatVND(r.room)}</td>
+          <td class="mono">${formatVND(r.svc)}</td>
+          <td class="mono text-gold fw-600">${formatVND(r.room + r.svc)}</td>
+        </tr>`).join('')
+          : `<tr><td colspan="5"><div class="empty-state"><div class="empty-text">Không có dữ liệu</div></div></td></tr>`;
+      } catch (e) { tbody.innerHTML = `<tr><td colspan="5" class="td-muted" style="text-align:center">${e.message}</td></tr>`; }
+    }
+
+    // ── Bảng 2: Chi tiết theo ngày — gọi backend với branchId ──
+    async function loadDailyTable() {
+      const branchId = document.getElementById('branch-filter-daily').value;
+      const tbody = document.getElementById('revenue-tbody');
+      tbody.innerHTML = '<tr><td colspan="6"><div class="empty-state"><div class="spinner"></div></div></td></tr>';
+      try {
+        const params = new URLSearchParams({ startDate: currentStart, endDate: currentEnd });
+        if (branchId) params.append('branchId', branchId);
+
+        const [revRes, svcRes] = await Promise.all([
+          fetchAPI(`/reports/revenue?${params}`),
+          fetchAPI(`/reports/service-revenue?${params}`)
+        ]);
+        const revData = revRes.data || [];
+        const svcData = svcRes.data || [];
+
+        // Gom theo ngày + chi nhánh
+        const map = {};
+        revData.forEach(d => {
+          const key = `${d.date}_${d.branch_id ?? 'all'}`;
+          if (!map[key]) map[key] = { date: d.date, branch_name: d.branch_name || 'Tất cả', invoices: 0, room: 0, svc: 0 };
+          map[key].invoices += d.total_invoices || 0;
+          map[key].room += d.revenue || 0;
+        });
+        // Ghép dịch vụ theo ngày
+        // ✅ MỚI
+        svcData.forEach(d => {
+          const dateKey = d.date ? d.date.toString().split('T')[0] : null;
+          if (!dateKey) return;
+          const keys = Object.keys(map).filter(k => k.startsWith(dateKey));
+          if (keys.length === 1) {
+            map[keys[0]].svc += d.service_revenue || 0;
+          } else if (keys.length === 0) {
+            const key = `${dateKey}_svc`;
+            map[key] = { date: dateKey, branch_name: '–', invoices: 0, room: 0, svc: d.service_revenue || 0 };
+          } else {
+            const share = (d.service_revenue || 0) / keys.length;
+            keys.forEach(k => { map[k].svc += share; });
+          }
+        });
+
+        const rows = Object.values(map).sort((a, b) => a.date > b.date ? 1 : -1);
+        tbody.innerHTML = rows.length
+          ? rows.map(d => `<tr>
+          <td>${(() => { const dt = new Date(d.date + 'T00:00:00'); return String(dt.getDate()).padStart(2,'0') + '/' + String(dt.getMonth()+1).padStart(2,'0') + '/' + dt.getFullYear(); })()}</td>
+          <td class="td-muted">${d.branch_name}</td>
+          <td><span class="badge badge-blue">${d.invoices} HĐ</span></td>
+          <td class="mono">${formatVND(d.room)}</td>
+          <td class="mono">${formatVND(Math.round(d.svc))}</td>
+          <td class="mono text-gold fw-600">${formatVND(d.room + Math.round(d.svc))}</td>
+        </tr>`).join('')
+          : `<tr><td colspan="6"><div class="empty-state"><div class="empty-text">Không có dữ liệu</div></div></td></tr>`;
+      } catch (e) { tbody.innerHTML = `<tr><td colspan="6" class="td-muted" style="text-align:center">${e.message}</td></tr>`; }
+    }
+
+    // ── Helpers ──
+    function fmtM(v) {
+      if (!v) return '0 ₫';
+      return v >= 1e6 ? (v / 1e6).toFixed(1) + 'M ₫' : formatVND(v);
+    }
+    async function fetchAPI(endpoint) {
+      const token = localStorage.getItem('accessToken');
+      const res = await fetch(`http://localhost:3000/api${endpoint}`, {
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` }
+      });
+      if (!res.ok) { const j = await res.json(); throw new Error(j.message || 'Lỗi server'); }
+      return res.json();
+    }
+
+    loadBranches();
+  </script>
+</body>
+
+</html>

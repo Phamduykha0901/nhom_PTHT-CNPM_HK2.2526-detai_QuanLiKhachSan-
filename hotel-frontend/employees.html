@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nhân viên – SaoViet Hotel</title>
+  <link rel="stylesheet" href="css/main.css">
+</head>
+<body>
+<div id="toast-container"></div>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-content">
+    <header class="topbar">
+      <div class="topbar-title">Nhân viên</div>
+      <div class="topbar-actions">
+        <button class="btn btn-primary" onclick="openAddEmployee()">+ Thêm nhân viên</button>
+      </div>
+    </header>
+    <main class="page-content">
+      <div class="card">
+        <div class="card-body" style="padding-bottom:0">
+          <div class="filter-bar" style="flex-wrap:wrap;gap:8px">
+            <div class="search-wrap">
+              <span class="search-icon">🔍</span>
+              <input type="text" class="form-control" id="search-emp" placeholder="Tìm tên, mã NV, SĐT...">
+            </div>
+            <select class="form-control" id="filter-branch" style="width:160px">
+              <option value="">Tất cả chi nhánh</option>
+            </select>
+            <select class="form-control" id="filter-role" style="width:150px">
+              <option value="">Tất cả chức vụ</option>
+              <option value="0">Admin</option>
+              <option value="1">Quản lý</option>
+              <option value="2">Lễ tân</option>
+              <option value="3">Buồng phòng</option>
+              <option value="4">Kế toán</option>
+            </select>
+            <select class="form-control" id="filter-active" style="width:160px">
+              <option value="">Tất cả trạng thái</option>
+              <option value="true">Đang làm việc</option>
+              <option value="false">Đã nghỉ</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Bảng phân quyền -->
+        <div id="permission-info" style="display:none;margin:0 20px 16px;background:var(--bg-primary);border:1px solid var(--border-color);border-radius:var(--radius-md);padding:14px">
+          <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:10px">📋 Phân quyền hệ thống</div>
+          <table style="width:100%;font-size:12px;border-collapse:collapse">
+            <thead>
+              <tr style="color:var(--text-muted)">
+                <th style="text-align:left;padding:4px 8px">Chức năng</th>
+                <th style="padding:4px">Admin</th><th style="padding:4px">Quản lý</th>
+                <th style="padding:4px">Lễ tân</th><th style="padding:4px">Buồng phòng</th><th style="padding:4px">Kế toán</th>
+              </tr>
+            </thead>
+            <tbody id="perm-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Mã NV</th><th>Họ tên</th><th>Tài khoản</th><th>Chức vụ</th>
+                <th>SĐT</th><th>Email</th><th>Chi nhánh</th><th>Trạng thái</th><th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="employees-tbody">
+              <tr><td colspan="9"><div class="empty-state"><div class="spinner"></div></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pagination-wrap">
+          <span id="emp-info" class="text-muted"></span>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button class="btn btn-ghost btn-sm" onclick="togglePermTable()">📋 Xem phân quyền</button>
+            <div class="pagination" id="emp-pages"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- Modal: Thêm nhân viên -->
+<div class="modal-overlay hidden" id="modal-add-employee">
+  <div class="modal modal-lg">
+    <div class="modal-header"><h3>👨‍💼 Thêm nhân viên mới</h3><button class="modal-close" onclick="closeModal('modal-add-employee')">✕</button></div>
+    <div class="modal-body" style="overflow-y:auto;max-height:70vh">
+      <div style="font-size:12px;font-weight:700;color:var(--accent-gold);margin-bottom:12px;text-transform:uppercase">Thông tin nhân viên</div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Mã nhân viên *</label><input type="text" class="form-control" id="e-no" placeholder="NV001"></div>
+        <div class="form-group"><label class="form-label">Họ tên *</label><input type="text" class="form-control" id="e-name" placeholder="Nguyễn Thị B"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Số điện thoại</label><input type="text" class="form-control" id="e-phone" placeholder="0901234567"></div>
+        <div class="form-group"><label class="form-label">Email</label><input type="email" class="form-control" id="e-email" placeholder="nv@saoviet.com"></div>
+      </div>
+      <div class="form-group"><label class="form-label">Chi nhánh *</label>
+        <select class="form-control" id="e-branch"><option value="">Đang tải...</option></select>
+      </div>
+      <div style="font-size:12px;font-weight:700;color:var(--accent-gold);margin:16px 0 12px;text-transform:uppercase">Tài khoản đăng nhập</div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Tên đăng nhập *</label><input type="text" class="form-control" id="e-username" placeholder="nv001"></div>
+        <div class="form-group"><label class="form-label">Mật khẩu *</label><input type="password" class="form-control" id="e-password" placeholder="Tối thiểu 6 ký tự"></div>
+      </div>
+      <div class="form-group"><label class="form-label">Chức vụ (quyền hạn) *</label>
+        <select class="form-control" id="e-role">
+          <option value="2">Lễ tân – Đặt phòng, check-in/out, khách hàng, dịch vụ</option>
+          <option value="3">Buồng phòng – Xem và cập nhật trạng thái phòng</option>
+          <option value="4">Kế toán – Xem hóa đơn, báo cáo, thanh toán</option>
+          <!-- Chỉ Admin mới thấy 2 option dưới, sẽ bị ẩn bởi JS nếu là Manager -->
+          <option value="1" class="admin-only-option">Quản lý – Toàn bộ chức năng trừ cài đặt hệ thống</option>
+          <option value="0" class="admin-only-option">Admin – Toàn quyền</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-add-employee')">Hủy</button>
+      <button class="btn btn-primary" id="btn-submit-emp" onclick="submitEmployee()">Tạo nhân viên</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Sửa nhân viên -->
+<div class="modal-overlay hidden" id="modal-edit-employee">
+  <div class="modal modal-lg">
+    <div class="modal-header"><h3>✏️ Sửa nhân viên</h3><button class="modal-close" onclick="closeModal('modal-edit-employee')">✕</button></div>
+    <div class="modal-body">
+      <input type="hidden" id="edit-emp-id">
+      <div style="font-size:12px;font-weight:700;color:var(--accent-gold);margin-bottom:12px;text-transform:uppercase">Thông tin nhân viên</div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Họ tên *</label><input type="text" class="form-control" id="edit-name"></div>
+        <div class="form-group"><label class="form-label">Số điện thoại</label><input type="text" class="form-control" id="edit-phone"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Email</label><input type="email" class="form-control" id="edit-email"></div>
+        <div class="form-group"><label class="form-label">Chi nhánh *</label>
+          <select class="form-control" id="edit-branch"></select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Chức vụ *</label>
+          <select class="form-control" id="edit-role">
+            <option value="2">Lễ tân</option>
+            <option value="3">Buồng phòng</option>
+            <option value="4">Kế toán</option>
+            <!-- Chỉ Admin mới thấy 2 option dưới -->
+            <option value="1" class="admin-only-option">Quản lý</option>
+            <option value="0" class="admin-only-option">Admin</option>
+          </select>
+        </div>
+        <div class="form-group"><label class="form-label">Trạng thái</label>
+          <select class="form-control" id="edit-active">
+            <option value="1">Đang làm việc</option>
+            <option value="0">Đã nghỉ</option>
+          </select>
+        </div>
+      </div>
+      <div style="font-size:12px;font-weight:700;color:var(--accent-gold);margin:16px 0 12px;text-transform:uppercase">Đổi mật khẩu</div>
+      <div class="form-group">
+        <label class="form-label">Mật khẩu mới <span class="td-muted" style="font-weight:400">– để trống nếu không đổi</span></label>
+        <input type="password" class="form-control" id="edit-password" placeholder="Tối thiểu 6 ký tự">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-edit-employee')">Hủy</button>
+      <button class="btn btn-primary" id="btn-submit-edit" onclick="submitEditEmployee()">Lưu thay đổi</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/api.js"></script>
+<script>
+if (!authGuard()) throw new Error();
+renderSidebar('employees');
+const user = getUser();
+let currentPage = 1;
+const LIMIT = 10;
+const ROLES = ['Admin','Quản lý','Lễ tân','Buồng phòng','Kế toán'];
+const ROLE_BADGE = ['badge-red','badge-gold','badge-blue','badge-green','badge-purple'];
+let branches = [];
+let showPermTable = false;
+
+// Ẩn các option chỉ dành cho Admin nếu đang đăng nhập là Quản lý
+if (user.role !== 0) {
+  document.querySelectorAll('.admin-only-option').forEach(opt => opt.remove());
+}
+
+// Phân quyền chi tiết
+const PERMISSIONS = [
+  { label:'Dashboard',    roles:[true,true,true,true,true] },
+  { label:'Đặt phòng', roles:[true, true, true, true, false] },
+  { label:'Check-in/out',roles:[true,true,true,false,false] },
+  { label:'Quản lý phòng',roles:[true,true,true,true,false] },
+  { label:'Khách hàng',  roles:[true,true,true,false,false] },
+  { label:'Dịch vụ',     roles:[true,true,true,false,false] },
+  { label:'Hóa đơn',     roles:[true,true,false,false,true] },
+  { label:'Thanh toán',  roles:[true,true,true,false,true] },
+  { label:'Nhân viên',   roles:[true,true,false,false,false] },
+  { label:'Báo cáo',     roles:[true,true,false,false,true] },
+  { label:'Giảm giá (xem)',  roles:[true,true,true,false,false] },
+  { label:'Giảm giá (thêm/sửa/xóa)', roles:[true,true,false,false,false] },
+  { label:'Xóa nhân viên',roles:[true,false,false,false,false] },
+];
+
+function renderPermTable() {
+  document.getElementById('perm-tbody').innerHTML = PERMISSIONS.map(p => `
+    <tr style="border-top:1px solid var(--border-subtle)">
+      <td style="padding:5px 8px;color:var(--text-secondary)">${p.label}</td>
+      ${p.roles.map(r => `<td style="text-align:center;padding:5px">${r ? '✅' : '–'}</td>`).join('')}
+    </tr>`).join('');
+}
+
+function togglePermTable() {
+  showPermTable = !showPermTable;
+  document.getElementById('permission-info').style.display = showPermTable ? 'block' : 'none';
+  if (showPermTable) renderPermTable();
+}
+
+async function loadBranches() {
+  try {
+    const res = await API.getBranches();
+    branches = res.data || [];
+    const opts = branches.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
+    document.getElementById('filter-branch').innerHTML = '<option value="">Tất cả chi nhánh</option>' + opts;
+    document.getElementById('e-branch').innerHTML  = opts;
+    document.getElementById('edit-branch').innerHTML = opts;
+  } catch {}
+}
+
+let searchTimer;
+document.getElementById('search-emp').addEventListener('input', function() {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => loadEmployees(1), 350);
+});
+document.getElementById('filter-branch').addEventListener('change', () => loadEmployees(1));
+document.getElementById('filter-role').addEventListener('change', () => loadEmployees(1));
+document.getElementById('filter-active').addEventListener('change', () => loadEmployees(1));
+
+async function loadEmployees(page = 1) {
+  currentPage = page;
+  const search   = document.getElementById('search-emp').value.trim();
+  const branchId = document.getElementById('filter-branch').value;
+  const role     = document.getElementById('filter-role').value;
+  const isActive = document.getElementById('filter-active').value;
+  const params   = { page, limit: LIMIT };
+  if (search)   params.search   = search;
+  if (branchId) params.branchId = branchId;
+  if (role !== '') params.role  = role;
+  if (isActive !== '') params.isActive = isActive;
+
+  try {
+    const res = await API.getEmployees(params);
+    const employees  = res.data || [];
+    const pagination = res.pagination || { page:1, limit:LIMIT, total:employees.length, totalPages:1 };
+    const getBranchName = (id) => branches.find(b => b.id === id)?.name || `Chi nhánh ${id}`;
+    const tbody = document.getElementById('employees-tbody');
+    const canDelete = user.role === 0; // Chỉ admin mới được xóa
+    const canEdit   = [0,1].includes(user.role);
+
+    if (!employees.length) {
+      tbody.innerHTML = `<tr><td colspan="9"><div class="empty-state"><div class="empty-icon">👨‍💼</div><div class="empty-text">Không có nhân viên nào</div></div></td></tr>`;
+    } else {
+      tbody.innerHTML = employees.map(e => {
+        const canDelete = user.role === 0;
+        // Manager không được sửa Admin hoặc Quản lý khác
+        const canEditThis = user.role === 0 || (user.role === 1 && e.role !== 0 && e.role !== 1);
+        return `<tr>
+          <td class="mono fw-600">${e.employee_no}</td>
+          <td><span class="fw-600">${e.full_name}</span></td>
+          <td class="mono td-muted">${e.username||'–'}</td>
+          <td><span class="badge ${ROLE_BADGE[e.role]||'badge-gray'}">${ROLES[e.role]||'–'}</span></td>
+          <td>${e.phone||'–'}</td>
+          <td class="td-muted">${e.email||'–'}</td>
+          <td class="td-muted">${getBranchName(e.branch_id)}</td>
+          <td><span class="badge ${e.is_active?'badge-green':'badge-gray'}">${e.is_active?'Đang làm':'Đã nghỉ'}</span></td>
+          <td>
+            <div style="display:flex;gap:4px">
+              ${canEditThis ? `<button class="btn btn-ghost btn-sm" onclick="openEditEmployee(${e.id},'${e.full_name}','${e.phone||''}','${e.email||''}',${e.branch_id},${e.role},${e.is_active?1:0})">✏️ Sửa</button>` : ''}
+              ${canDelete   ? `<button class="btn btn-sm" style="background:var(--danger-dim,rgba(248,81,73,0.1));color:var(--danger,#f85149);border:1px solid rgba(248,81,73,0.3)" onclick="deleteEmployee(${e.id},'${e.full_name}')">🗑️</button>` : ''}
+            </div>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+    renderPagination('emp-pages','emp-info',pagination,loadEmployees);
+  } catch(e) { showToast(e.message,'error'); }
+}
+
+function openAddEmployee() {
+  document.getElementById('modal-add-employee').classList.remove('hidden');
+}
+
+async function submitEmployee() {
+  const no    = document.getElementById('e-no').value.trim();
+  const name  = document.getElementById('e-name').value.trim();
+  const phone = document.getElementById('e-phone').value.trim();
+  const email = document.getElementById('e-email').value.trim();
+  const branch= parseInt(document.getElementById('e-branch').value);
+  const uname = document.getElementById('e-username').value.trim();
+  const pass  = document.getElementById('e-password').value;
+  const role  = parseInt(document.getElementById('e-role').value);
+  if (!no||!name||!uname||!pass) { showToast('Vui lòng nhập đầy đủ thông tin bắt buộc','warning'); return; }
+  if (pass.length < 6) { showToast('Mật khẩu phải có ít nhất 6 ký tự','warning'); return; }
+  const btn = document.getElementById('btn-submit-emp');
+  btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>';
+  try {
+    await API.createEmployee({ branch_id:branch, employee_no:no, full_name:name, phone:phone||null, email:email||null, username:uname, password:pass, role });
+    closeModal('modal-add-employee');
+    showToast('Tạo nhân viên thành công!','success');
+    loadEmployees(1);
+  } catch(e) { showToast(e.message,'error'); }
+  finally { btn.disabled = false; btn.innerHTML = 'Tạo nhân viên'; }
+}
+
+function openEditEmployee(id, name, phone, email, branchId, role, isActive) {
+  document.getElementById('edit-emp-id').value  = id;
+  document.getElementById('edit-name').value    = name;
+  document.getElementById('edit-phone').value   = phone;
+  document.getElementById('edit-email').value   = email;
+  document.getElementById('edit-branch').value  = branchId;
+  document.getElementById('edit-role').value    = role;
+  document.getElementById('edit-active').value  = isActive;
+  document.getElementById('edit-password').value = '';
+  document.getElementById('modal-edit-employee').classList.remove('hidden');
+}
+
+async function submitEditEmployee() {
+  const id       = document.getElementById('edit-emp-id').value;
+  const name     = document.getElementById('edit-name').value.trim();
+  const phone    = document.getElementById('edit-phone').value.trim();
+  const email    = document.getElementById('edit-email').value.trim();
+  const branchId = parseInt(document.getElementById('edit-branch').value);
+  const role     = parseInt(document.getElementById('edit-role').value);
+  const isActive = parseInt(document.getElementById('edit-active').value);
+  const pass     = document.getElementById('edit-password').value;
+  if (!name) { showToast('Vui lòng nhập họ tên', 'warning'); return; }
+  const btn = document.getElementById('btn-submit-edit');
+  btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>';
+  try {
+    const payload = { 
+  full_name: name, 
+  phone: phone || null, 
+  email: email || null, 
+  branch_id: branchId, 
+  role, 
+  is_active: isActive === 1 || isActive === '1' // ← đổi thành boolean
+};
+
+
+await API.updateEmployee(id, payload);
+    closeModal('modal-edit-employee');
+    showToast('Cập nhật nhân viên thành công!','success');
+    loadEmployees(currentPage);
+  } catch(e) { showToast(e.message,'error'); }
+  finally { btn.disabled = false; btn.innerHTML = 'Lưu thay đổi'; }
+}
+
+async function deleteEmployee(id, name) {
+  if (!await showConfirm(`Xóa nhân viên <b>${name}</b>?<br><br>Thao tác này sẽ <b>vô hiệu hóa tài khoản đăng nhập</b> của nhân viên này. Dữ liệu lịch sử vẫn được giữ lại.`)) return;
+  try {
+    await API.deleteEmployee(id);
+    showToast(`Đã xóa nhân viên ${name} và vô hiệu hóa tài khoản.`, 'success');
+    loadEmployees(currentPage);
+  } catch(e) { showToast(e.message,'error'); }
+}
+
+function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+document.querySelectorAll('.modal-overlay').forEach(m => m.addEventListener('click', e => { if(e.target===m) m.classList.add('hidden'); }));
+
+loadBranches();
+loadEmployees();
+</script>
+</body>
+</html>

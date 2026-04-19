@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Khách hàng – SaoViet Hotel</title>
+  <link rel="stylesheet" href="css/main.css">
+</head>
+
+<body>
+  <div id="toast-container"></div>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main-content">
+      <header class="topbar">
+        <div class="topbar-title">Khách hàng</div>
+        <div class="topbar-actions">
+          <button class="btn btn-primary" onclick="openAddCustomer()">+ Thêm khách hàng</button>
+        </div>
+      </header>
+      <main class="page-content">
+        <div class="card">
+          <div class="card-body" style="padding-bottom:0">
+            <div class="filter-bar">
+              <div class="search-wrap">
+                <span class="search-icon">🔍</span>
+                <input type="text" class="form-control" id="search-input" placeholder="Tìm tên, SĐT, CCCD/Passport...">
+              </div>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Họ tên</th>
+                  <th>Giới tính</th>
+                  <th>CCCD/Passport</th>
+                  <th>SĐT</th>
+                  <th>Email</th>
+                  <th>Loại KH</th>
+                  <th>Ngày tạo</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="customers-tbody">
+                <tr>
+                  <td colspan="9">
+                    <div class="empty-state">
+                      <div class="spinner"></div>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="pagination-wrap">
+            <span id="cust-info" class="text-muted"></span>
+            <div class="pagination" id="cust-pages"></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Modal Thêm / Sửa khách hàng -->
+  <div class="modal-overlay hidden" id="modal-customer-form">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3 id="modal-customer-title">👤 Thêm khách hàng mới</h3>
+        <button class="modal-close" onclick="closeModal('modal-customer-form')">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="c-edit-id">
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Họ tên *</label><input type="text" class="form-control"
+              id="c-name" placeholder="Nguyễn Văn A"></div>
+          <div class="form-group"><label class="form-label">Giới tính *</label>
+            <select class="form-control" id="c-gender">
+              <option value="0">Nam</option>
+              <option value="1">Nữ</option>
+              <option value="2">Khác</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Số CCCD/Passport *</label><input type="text"
+              class="form-control" id="c-id" placeholder="012345678901"></div>
+          <div class="form-group"><label class="form-label">Quốc tịch</label><input type="text" class="form-control"
+              id="c-nationality" value="Việt Nam"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Số điện thoại</label><input type="text" class="form-control"
+              id="c-phone" placeholder="0901234567"></div>
+          <div class="form-group"><label class="form-label">Email</label><input type="email" class="form-control"
+              id="c-email" placeholder="email@example.com"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Ngày sinh</label><input type="date" class="form-control"
+              id="c-dob"></div>
+          <div class="form-group"><label class="form-label">Loại khách hàng</label>
+            <select class="form-control" id="c-type">
+              <option value="0">Thường</option>
+              <option value="1">VIP</option>
+              <option value="2">Đại lý</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group"><label class="form-label">Địa chỉ</label><input type="text" class="form-control"
+            id="c-address" placeholder="Địa chỉ..."></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="closeModal('modal-customer-form')">Hủy</button>
+        <button class="btn btn-primary" id="btn-submit-customer" onclick="submitCustomer()">Thêm khách hàng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Chi tiết -->
+  <div class="modal-overlay hidden" id="modal-view-customer">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>👤 Chi tiết khách hàng</h3>
+        <button class="modal-close" onclick="closeModal('modal-view-customer')">✕</button>
+      </div>
+      <div class="modal-body" id="customer-detail-body"></div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="closeModal('modal-view-customer')">Đóng</button>
+        <button class="btn btn-secondary" id="btn-edit-from-view" onclick="editFromView()">✏️ Chỉnh sửa</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script>
+    if (!authGuard()) throw new Error();
+    renderSidebar('customers');
+    const user = getUser();
+    let currentPage = 1;
+    const LIMIT = 10;
+    let searchTimer;
+    let viewingCustomer = null;
+
+    const GENDER = ['Nam', 'Nữ', 'Khác'];
+    const TYPE = ['Thường', 'VIP', 'Đại lý'];
+
+    document.getElementById('search-input').addEventListener('input', function () {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => loadCustomers(1), 350);
+    });
+
+    async function loadCustomers(page = 1) {
+      currentPage = page;
+      const search = document.getElementById('search-input').value.trim();
+      try {
+        const res = await API.getCustomers({ page, limit: LIMIT, ...(search ? { search } : {}) });
+        const customers = res.data || [];
+        const pagination = res.pagination || { page: 1, limit: LIMIT, total: customers.length, totalPages: 1 };
+        const tbody = document.getElementById('customers-tbody');
+        if (!customers.length) {
+          tbody.innerHTML = `<tr><td colspan="9"><div class="empty-state"><div class="empty-icon">👤</div><div class="empty-text">Không tìm thấy khách hàng</div></div></td></tr>`;
+        } else {
+          tbody.innerHTML = customers.map((c, i) => `<tr>
+        <td class="td-muted">${(page - 1) * LIMIT + i + 1}</td>
+        <td><span class="fw-600">${c.full_name}</span></td>
+        <td>${GENDER[c.gender] || '–'}</td>
+        <td class="mono">${c.id_card || c.id_doc_number || '–'}</td>
+        <td>${c.phone_number || c.phone || '–'}</td>
+        <td class="td-muted">${c.email || '–'}</td>
+        <td><span class="badge ${c.customer_type === 1 ? 'badge-gold' : c.customer_type === 2 ? 'badge-blue' : 'badge-gray'}">${TYPE[c.customer_type] || '–'}</span></td>
+        <td class="td-muted">${formatDate(c.created_at)}</td>
+        <td style="display:flex;gap:4px">
+          <button class="btn btn-ghost btn-sm" onclick="viewCustomer(${c.id})">Chi tiết</button>
+          ${[0, 1, 2].includes(user.role) ? `<button class="btn btn-ghost btn-sm" onclick="openEditCustomer(${c.id})">✏️</button>` : ''}
+        </td>
+      </tr>`).join('');
+        }
+        renderPagination('cust-pages', 'cust-info', pagination, loadCustomers);
+      } catch (e) { showToast(e.message, 'error'); }
+    }
+
+    async function viewCustomer(id) {
+      try {
+        const res = await API.getCustomer(id);
+        const c = res.data;
+        viewingCustomer = c;
+        document.getElementById('customer-detail-body').innerHTML = `
+      <div class="info-grid">
+        <div class="info-item"><label>Họ tên</label><span class="fw-600">${c.full_name}</span></div>
+        <div class="info-item"><label>Giới tính</label><span>${GENDER[c.gender] || '–'}</span></div>
+        <div class="info-item"><label>CCCD/Passport</label><span class="mono">${c.id_card || c.id_doc_number || '–'}</span></div>
+        <div class="info-item"><label>Quốc tịch</label><span>${c.nationality || '–'}</span></div>
+        <div class="info-item"><label>Số điện thoại</label><span>${c.phone_number || c.phone || '–'}</span></div>
+        <div class="info-item"><label>Email</label><span>${c.email || '–'}</span></div>
+        <div class="info-item"><label>Ngày sinh</label><span>${formatDate(c.date_of_birth) || '–'}</span></div>
+        <div class="info-item"><label>Loại khách</label><span class="badge ${c.customer_type === 1 ? 'badge-gold' : c.customer_type === 2 ? 'badge-blue' : 'badge-gray'}">${TYPE[c.customer_type] || '–'}</span></div>
+        <div class="info-item" style="grid-column:1/-1"><label>Địa chỉ</label><span>${c.address || '–'}</span></div>
+        <div class="info-item"><label>Ngày tạo</label><span>${formatDateTime(c.created_at)}</span></div>
+      </div>`;
+        // Ẩn nút sửa nếu không đủ quyền
+        document.getElementById('btn-edit-from-view').style.display = [0, 1, 2].includes(user.role) ? 'block' : 'none';
+        document.getElementById('modal-view-customer').classList.remove('hidden');
+      } catch (e) { showToast(e.message, 'error'); }
+    }
+
+    function editFromView() {
+      if (!viewingCustomer) return;
+      closeModal('modal-view-customer');
+      openEditCustomerWithData(viewingCustomer);
+    }
+
+    function openAddCustomer() {
+      document.getElementById('c-edit-id').value = '';
+      document.getElementById('modal-customer-title').textContent = '👤 Thêm khách hàng mới';
+      document.getElementById('btn-submit-customer').textContent = 'Thêm khách hàng';
+      // Clear form
+      ['c-name', 'c-id', 'c-phone', 'c-email', 'c-address', 'c-dob'].forEach(id => document.getElementById(id).value = '');
+      document.getElementById('c-gender').value = '0';
+      document.getElementById('c-type').value = '0';
+      document.getElementById('c-nationality').value = 'Việt Nam';
+      document.getElementById('modal-customer-form').classList.remove('hidden');
+    }
+
+    async function openEditCustomer(id) {
+      try {
+        const res = await API.getCustomer(id);
+        openEditCustomerWithData(res.data);
+      } catch (e) { showToast(e.message, 'error'); }
+    }
+
+    function openEditCustomerWithData(c) {
+      document.getElementById('c-edit-id').value = c.id;
+      document.getElementById('modal-customer-title').textContent = '✏️ Chỉnh sửa khách hàng';
+      document.getElementById('btn-submit-customer').textContent = 'Lưu thay đổi';
+      document.getElementById('c-name').value = c.full_name || '';
+      document.getElementById('c-id').value = c.id_card || c.id_doc_number || '';
+      document.getElementById('c-phone').value = c.phone_number || c.phone || '';
+      document.getElementById('c-email').value = c.email || '';
+      document.getElementById('c-address').value = c.address || '';
+      document.getElementById('c-nationality').value = c.nationality || 'Việt Nam';
+      document.getElementById('c-gender').value = String(c.gender ?? 0);
+      document.getElementById('c-type').value = String(c.customer_type ?? 0);
+      if (c.date_of_birth) document.getElementById('c-dob').value = c.date_of_birth.split('T')[0];
+      document.getElementById('modal-customer-form').classList.remove('hidden');
+    }
+
+    async function submitCustomer() {
+      const editId = document.getElementById('c-edit-id').value;
+      const name = document.getElementById('c-name').value.trim();
+      const idCard = document.getElementById('c-id').value.trim();
+      const gender = parseInt(document.getElementById('c-gender').value);  // ← THÊM
+      const nat = document.getElementById('c-nationality').value.trim();
+      const phone = document.getElementById('c-phone').value.trim();
+      const email = document.getElementById('c-email').value.trim();
+      const dob = document.getElementById('c-dob').value;
+      const addr = document.getElementById('c-address').value.trim();
+      const type = parseInt(document.getElementById('c-type').value);
+
+      if (!name || !idCard) { showToast('Vui lòng nhập họ tên và số giấy tờ', 'warning'); return; }
+
+      const btn = document.getElementById('btn-submit-customer');
+      btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>';
+
+      const payload = {
+        full_name: name,
+        gender: gender,
+        id_card: idCard,        
+        nationality: nat || 'Việt Nam',
+        phone_number: phone || null, 
+        email: email || null,
+        date_of_birth: dob || null,
+        address: addr || null,
+        customer_type: type
+      };
+
+      try {
+        if (editId) {
+          await API.updateCustomer(editId, payload);
+          showToast('Cập nhật khách hàng thành công!', 'success');
+        } else {
+          await API.createCustomer(payload);
+          showToast('Thêm khách hàng thành công!', 'success');
+        }
+        closeModal('modal-customer-form');
+        loadCustomers(currentPage);
+      } catch (e) { showToast(e.message, 'error'); }
+      finally { btn.disabled = false; btn.innerHTML = editId ? 'Lưu thay đổi' : 'Thêm khách hàng'; }
+    }
+
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+    document.querySelectorAll('.modal-overlay').forEach(m => m.addEventListener('click', e => { if (e.target === m) m.classList.add('hidden'); }));
+
+    loadCustomers();
+  </script>
+</body>
+
+</html>

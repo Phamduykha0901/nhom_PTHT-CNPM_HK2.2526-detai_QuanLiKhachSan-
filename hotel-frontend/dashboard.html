@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard – SaoViet Hotel</title>
+  <link rel="stylesheet" href="css/main.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+
+<body>
+  <div id="toast-container"></div>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main-content">
+      <header class="topbar">
+        <div class="topbar-title">Dashboard</div>
+        <div class="topbar-actions"><span class="breadcrumb">Tổng quan hệ thống</span></div>
+      </header>
+      <main class="page-content">
+        <div class="stat-grid">
+          <div class="stat-card gold">
+            <div class="stat-icon">📋</div>
+            <div class="stat-label">Tổng đặt phòng</div>
+            <div class="stat-value" id="stat-bookings">–</div>
+            <div class="stat-sub">Tất cả đơn trong hệ thống</div>
+          </div>
+          <div class="stat-card blue">
+            <div class="stat-icon">🛏️</div>
+            <div class="stat-label">Phòng đang có khách</div>
+            <div class="stat-value" id="stat-occupied">–</div>
+            <div class="stat-sub">Đang ở tại khách sạn</div>
+          </div>
+          <div class="stat-card green">
+            <div class="stat-icon">💰</div>
+            <div class="stat-label">Doanh thu năm nay</div>
+            <div class="stat-value" id="stat-revenue">–</div>
+            <div class="stat-sub" id="stat-revenue-sub">2026</div>
+          </div>
+          <div class="stat-card purple">
+            <div class="stat-icon">📊</div>
+            <div class="stat-label">Tỷ lệ lấp đầy</div>
+            <div class="stat-value" id="stat-occupancy">–</div>
+            <div class="stat-sub" id="stat-total-rooms">Tổng số phòng</div>
+          </div>
+        </div>
+
+        <div class="chart-grid" id="chart-section">
+          <div class="card">
+            <div class="card-header">
+              <h3>📈 Doanh thu 7 ngày gần nhất</h3>
+            </div>
+            <div class="card-body">
+              <div class="chart-wrap"><canvas id="chart-revenue"></canvas></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <h3>🏨 Tỷ lệ lấp đầy hiện tại</h3>
+            </div>
+            <div class="card-body">
+              <div class="chart-wrap"><canvas id="chart-occupancy"></canvas></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>🕐 Đặt phòng hôm nay</h3>
+            <div style="display:flex;align-items:center;gap:10px">
+              <span id="today-label" class="text-muted" style="font-size:12px"></span>
+              <a href="bookings.html" class="btn btn-ghost btn-sm">Xem tất cả →</a>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Mã đơn</th>
+                  <th>Khách hàng</th>
+                  <th>Chi nhánh</th>
+                  <th>Phòng</th>
+                  <th>Trạng thái</th>
+                  <th>Tổng tiền</th>
+                  <th>Ngày tạo</th>
+                </tr>
+              </thead>
+              <tbody id="recent-bookings">
+                <tr>
+                  <td colspan="7">
+                    <div class="empty-state">
+                      <div class="spinner"></div>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="js/api.js"></script>
+  <script>
+    if (!authGuard()) throw new Error('Unauthorized');
+    renderSidebar('dashboard');
+    const user = getUser();
+
+    // Map branch_id → tên chi nhánh (cache lại sau khi load)
+    let branchMap = {};
+
+    async function loadBranches() {
+      try {
+        const res = await API.getBranches();
+        (res.data || []).forEach(b => { branchMap[b.id] = b.name; });
+      } catch { }
+    }
+
+    async function loadDashboard() {
+      await loadBranches();
+
+      // ── Bookings hôm nay ──────────────────────────────────────────
+      try {
+        // Lấy tất cả rồi lọc phía client (backend không có filter ngày)
+        const res = await API.getBookings({ limit: 500 });
+        const allBookings = res.data || [];
+        const total = res.pagination ? res.pagination.total : allBookings.length;
+        document.getElementById('stat-bookings').textContent = total;
+
+        // Lọc chỉ lấy booking được tạo hôm nay
+        const todayStr = new Date().toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        document.getElementById('today-label').textContent = `Ngày ${todayStr}`;
+
+        const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
+        const todayEnd   = new Date(); todayEnd.setHours(23, 59, 59, 999);
+
+        const todayBookings = allBookings
+          .filter(b => {
+            const t = new Date(b.created_at);
+            return t >= todayStart && t <= todayEnd;
+          })
+          .slice(0, 10); // Tối đa 10 dòng
+
+        const tbody = document.getElementById('recent-bookings');
+        if (!todayBookings.length) {
+          tbody.innerHTML = `<tr><td colspan="7">
+            <div class="empty-state">
+              <div class="empty-icon">📋</div>
+              <div class="empty-text">Chưa có đặt phòng nào hôm nay</div>
+            </div>
+          </td></tr>`;
+        } else {
+          tbody.innerHTML = todayBookings.map(b => {
+            const branchName = branchMap[b.branch_id] || (b.branch_id ? `CN ${b.branch_id}` : '–');
+            const rooms = b.room_numbers || '–';
+            return `<tr>
+              <td><span class="mono text-gold fw-600">${b.booking_no}</span></td>
+              <td class="fw-600">${b.customer_name || '–'}</td>
+              <td class="td-muted" style="font-size:12px">${branchName}</td>
+              <td><span class="mono" style="font-size:12px">${rooms}</span></td>
+              <td>${bookingStatusBadge(b.status)}</td>
+              <td class="mono">${formatVND(b.total_amount)}</td>
+              <td class="td-muted">${formatDateTime(b.created_at)}</td>
+            </tr>`;
+          }).join('');
+        }
+      } catch (e) { showToast('Không tải được danh sách đặt phòng', 'error'); }
+
+      // ── Rooms ────────────────────────────────────────────────────
+      try {
+        const res = await API.getRooms({ limit: 999 });
+        const rooms = res.data || [];
+        const occupied = rooms.filter(r => r.status === 1).length;
+        document.getElementById('stat-occupied').textContent = occupied;
+        document.getElementById('stat-occupancy').textContent = rooms.length ? Math.round(occupied / rooms.length * 100) + '%' : '0%';
+        document.getElementById('stat-total-rooms').textContent = `${rooms.length} phòng tổng cộng`;
+      } catch { }
+
+      // ── Charts & revenue (chỉ với role được phép) ────────────────
+      if ([0, 1, 4].includes(user.role)) {
+        const now = new Date();
+        const y = now.getFullYear();
+        try {
+          const res = await API.getRevenue(`${y}-01-01`, `${y}-12-31`);
+          const data = res.data || [];
+          const totalRev = data.reduce((s, d) => s + (d.revenue || 0), 0);
+          document.getElementById('stat-revenue').textContent = totalRev >= 1e6
+            ? (totalRev / 1e6).toFixed(1) + 'M ₫' : formatVND(totalRev);
+
+          const dateMap = {};
+          data.forEach(d => {
+            if (!dateMap[d.date]) dateMap[d.date] = 0;
+            dateMap[d.date] += d.revenue || 0;
+          });
+          const sortedDates = Object.keys(dateMap).sort();
+          const last7 = sortedDates.slice(-7);
+          const labels = last7.map(d => { const dt = new Date(d + 'T00:00:00'); return String(dt.getDate()).padStart(2,'0') + '/' + String(dt.getMonth()+1).padStart(2,'0'); });
+          const values = last7.map(d => dateMap[d]);
+          new Chart(document.getElementById('chart-revenue'), {
+            type: 'line',
+            data: { labels, datasets: [{ label: 'Doanh thu', data: values, borderColor: '#f0b429', backgroundColor: 'rgba(240,180,41,0.08)', tension: 0.4, fill: true, pointBackgroundColor: '#f0b429', pointRadius: 4 }] },
+            options: {
+              responsive: true, maintainAspectRatio: false,
+              plugins: { legend: { display: false } },
+              scales: {
+                x: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#7d8590' } },
+                y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#7d8590', callback: v => v >= 1e6 ? (v / 1e6).toFixed(0) + 'M' : v } }
+              }
+            }
+          });
+        } catch { }
+
+        try {
+          const res = await API.getOccupancy();
+          const data = res.data || [];
+          const occ = data.reduce((s, d) => s + (d.occupied || 0), 0);
+          const total = data.reduce((s, d) => s + (d.total_rooms || 0), 0);
+          new Chart(document.getElementById('chart-occupancy'), {
+            type: 'doughnut',
+            data: {
+              labels: ['Có khách', 'Trống'],
+              datasets: [{ data: [occ, total - occ], backgroundColor: ['#f0b429', '#30363d'], borderWidth: 0, hoverOffset: 4 }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#7d8590', padding: 16 } } }, cutout: '70%' }
+          });
+        } catch { }
+      } else {
+        document.getElementById('chart-section').style.display = 'none';
+        document.getElementById('stat-revenue').textContent = '–';
+        document.getElementById('stat-occupancy').textContent = '–';
+      }
+    }
+
+    loadDashboard();
+  </script>
+</body>
+
+</html>
